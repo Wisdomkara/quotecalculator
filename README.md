@@ -67,11 +67,17 @@ Copy `web/env.example` to `web/.env.local` with your Supabase URL and publishabl
   - Redesigned the web UI (`globals.css`, `page.tsx`, `sign-in.tsx`, `product-wizard.tsx`) in the Crystal Water Brand-Matched Architectural theme (alabaster canvas, royal cobalt, signature cobalt/orange-red double rule, orange-red active page highlights, animated glassmorphism sidebar drawer, floating cobalt mobile total pill, and smooth scroll/click transitions).
   - Configured full PWA installability (`manifest.ts`, 192/512/180px PNG icons in `web/public/icons/`, iOS/viewport metadata in `layout.tsx`, `quotation-maker-v3` service worker in `sw.js`, and in-app `InstallAppButton` for Android, desktop, and iOS).
   - Added `supabase/.temp/` to `.gitignore`.
+  - Configured `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (as **Config** env vars) in Vercel and redeployed to connect the live deployment to Supabase.
+  - Verified session persistence (`persistSession: true`, `autoRefreshToken: true` in `web/src/lib/supabase.ts`) so approved devices stay signed in across reloads.
+  - Audited the live quote builder's **Brand & Price** dropdown (`web/src/app/page.tsx`) and identified UX improvements needed for single-price auto-selection, displaying `₦` prices alongside brand names, and surfacing a clear message for the 172 unpriced catalogue items.
 - **Next steps to continue later:**
-  1. Ensure `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are set in Vercel Project Settings → Environment Variables and redeploy.
+  1. Investigate and fix the error noticed during live testing, plus improve the **Brand & Price** selector in `web/src/app/page.tsx`:
+     - Auto-select the price when a chosen product + size has only one priced option.
+     - Show `Brand — ₦Price` inside the dropdown when multiple brands exist (`Formul`, `Sanica`, `China`, `Foreign`, `Nigeria`, etc.).
+     - Show a clear *"No price set yet (add in Products)"* message when the selected item has only `Unpriced` rows instead of an empty *"Select a price"* dropdown.
   2. Confirm the **Before User Created** hook (`public.restrict_signup_to_approved_emails`) is enabled in Supabase **Authentication → Hooks**.
-  3. Test end-to-end magic-link sign-in on the Vercel URL (and add `http://localhost:3000` to Redirect URLs if testing locally), verify all 428 products load, and test Excel upload, product editing, and quotation PDF generation.
-  4. Update placeholder prices in the catalogue and add real owner/staff emails to `public.approved_emails`.
+  3. Finish end-to-end testing on the Vercel URL (verify all 428 products load, Excel upload, product editing, and quotation PDF generation).
+  4. Update placeholder/unpriced items in the catalogue and add real owner/staff emails to `public.approved_emails`.
   5. When ready, supply the company signature image if you want it added to the bottom of generated PDFs.
 
 ## Inputs still needed
