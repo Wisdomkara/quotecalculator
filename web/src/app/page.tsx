@@ -56,6 +56,7 @@ const card = "glass-panel rounded-2xl p-5 sm:p-6";
 export default function Home() {
   const [tab, setTab] = useState<"home" | "quote" | "history" | "products">("home");
   const [productMode, setProductMode] = useState<"category" | "choose" | "manual" | "upload">("category");
+  const [afterCategory, setAfterCategory] = useState<"choose" | "manual" | "upload">("choose");
   const [productCategory, setProductCategory] = useState("Pipes");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [catalog, setCatalog] = useState<Product[]>(() => completeCatalog(demoProducts));
@@ -201,12 +202,12 @@ export default function Home() {
       <nav className="grid gap-2" aria-label="Sidebar navigation">
         <button type="button" onClick={() => { setTab("home"); close(); }} className="min-h-12 rounded-xl px-4 text-left text-sm font-bold hover:bg-white/70">New quote</button>
         <button type="button" onClick={() => { setTab("history"); close(); }} className="min-h-12 rounded-xl px-4 text-left text-sm font-bold hover:bg-white/70">History</button>
-        <button type="button" onClick={() => { setTab("products"); setProductMode("category"); close(); }} className="min-h-12 rounded-xl px-4 text-left text-sm font-bold hover:bg-white/70">Products</button>
+        <button type="button" onClick={() => { setTab("products"); setAfterCategory("choose"); setProductMode("category"); close(); }} className="min-h-12 rounded-xl px-4 text-left text-sm font-bold hover:bg-white/70">Products</button>
       </nav>
       <p className="mb-3 mt-8 px-4 text-[11px] font-bold uppercase tracking-[.16em] text-[#607f92]">Product categories</p>
       <div className="grid gap-2">{categories.map((value) => <button key={value} type="button" onClick={() => { setProductCategory(value); setTab("products"); setProductMode("choose"); close(); }} className="min-h-12 rounded-xl border border-white/70 bg-white/45 px-4 text-left text-sm font-semibold hover:bg-white/80">{value}</button>)}</div>
-      <p className="mb-3 mt-8 px-4 text-[11px] font-bold uppercase tracking-[.16em] text-[#607f92]">Add to selected category</p>
-      <div className="grid gap-2"><button type="button" onClick={() => { setTab("products"); setProductMode("manual"); close(); }} className="min-h-12 rounded-xl px-4 text-left text-sm font-semibold hover:bg-white/70">Add manually</button><button type="button" onClick={() => { setTab("products"); setProductMode("upload"); close(); }} className="min-h-12 rounded-xl px-4 text-left text-sm font-semibold hover:bg-white/70">Upload price list</button></div>
+      <p className="mb-3 mt-8 px-4 text-[11px] font-bold uppercase tracking-[.16em] text-[#607f92]">Add products</p>
+      <div className="grid gap-2"><button type="button" onClick={() => { setTab("products"); setAfterCategory("manual"); setProductMode("category"); close(); }} className="min-h-12 rounded-xl px-4 text-left text-sm font-semibold hover:bg-white/70">Add manually</button><button type="button" onClick={() => { setTab("products"); setAfterCategory("upload"); setProductMode("category"); close(); }} className="min-h-12 rounded-xl px-4 text-left text-sm font-semibold hover:bg-white/70">Upload price list</button></div>
     </>;
   }
 
@@ -223,7 +224,7 @@ export default function Home() {
       <div className="mb-7 lg:mb-9">{tab !== "home" && <p className="mb-2 text-[11px] font-bold uppercase tracking-[.18em] text-[#27759a]">{tab === "quote" ? "New quotation" : tab}</p>}<h1 className="text-[29px] font-bold leading-[1.13] tracking-tight sm:text-4xl">{tab === "home" ? "What would you like to do?" : tab === "quote" ? "Make a quote" : tab === "history" ? "Quotation history" : "Product catalogue"}</h1>{tab !== "home" && <p className="mt-3 max-w-lg text-sm leading-relaxed text-[#677d8c]">{tab === "quote" ? "Choose each product in order. The total updates as you add items." : tab === "history" ? "Find a saved quote or copy it to make a new one." : "Update the products and prices used in quotes."}</p>}</div>
       {tab === "home" && <div className="grid gap-4 sm:grid-cols-2">
         <button type="button" onClick={() => { setTab("quote"); window.scrollTo(0, 0); }} className="flex min-h-44 flex-col justify-between rounded-2xl bg-[#145b7d] p-6 text-left text-white shadow-[0_12px_28px_rgba(20,91,125,.17)]"><span className="text-xs font-bold uppercase tracking-[.15em] text-[#c6e3ef]">Customer quotation</span><span><strong className="block text-2xl">Make a quote</strong><small className="mt-2 block text-sm text-[#d8ebf3]">Choose products and calculate a price</small></span><span className="self-end text-2xl">→</span></button>
-        <button type="button" onClick={() => { setTab("products"); setProductMode("category"); window.scrollTo(0, 0); }} className="flex min-h-44 flex-col justify-between rounded-2xl border-2 border-[#a9cadb] bg-white p-6 text-left text-[#174d6a] shadow-[0_6px_24px_rgba(29,57,76,.05)]"><span className="text-xs font-bold uppercase tracking-[.15em] text-[#688fa3]">Price list</span><span><strong className="block text-2xl">Add a product</strong><small className="mt-2 block text-sm text-[#6e8592]">Choose a category, then add products</small></span><span className="self-end text-2xl">→</span></button>
+        <button type="button" onClick={() => { setTab("products"); setAfterCategory("choose"); setProductMode("category"); window.scrollTo(0, 0); }} className="flex min-h-44 flex-col justify-between rounded-2xl border-2 border-[#a9cadb] bg-white p-6 text-left text-[#174d6a] shadow-[0_6px_24px_rgba(29,57,76,.05)]"><span className="text-xs font-bold uppercase tracking-[.15em] text-[#688fa3]">Price list</span><span><strong className="block text-2xl">Add a product</strong><small className="mt-2 block text-sm text-[#6e8592]">Choose a category, then add products</small></span><span className="self-end text-2xl">→</span></button>
       </div>}
       <div className={`${tab === "quote" ? "grid" : "hidden"} gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(340px,.82fr)] lg:items-start`}>
         <div className="space-y-6">
@@ -267,8 +268,8 @@ export default function Home() {
       </section>}
       {tab === "products" && <section className="mx-auto max-w-4xl">
         {productMode === "category" && <>
-          <h2 className="mb-4 text-lg font-bold">Choose a category</h2>
-          <div className="grid gap-3 sm:grid-cols-3">{categories.map((value) => <button key={value} type="button" onClick={() => { setProductCategory(value); setNewProduct((current) => ({ ...current, category: value })); setProductMode("choose"); }} className="glass-panel flex min-h-32 flex-col justify-between rounded-2xl p-5 text-left transition hover:-translate-y-0.5 hover:bg-white/90 active:scale-[.98] motion-reduce:transform-none"><strong className="text-xl">{value}</strong><span className="flex items-center justify-between text-sm text-[#607d8e]">{catalog.filter((product) => product.category === value).length} products <span aria-hidden="true">→</span></span></button>)}</div>
+          <h2 className="mb-4 text-lg font-bold">{afterCategory === "manual" ? "Choose a category to add to" : afterCategory === "upload" ? "Choose a category to upload to" : "Choose a category"}</h2>
+          <div className="grid gap-3 sm:grid-cols-3">{categories.map((value) => <button key={value} type="button" onClick={() => { setProductCategory(value); setNewProduct((current) => ({ ...current, category: value })); setProductMode(afterCategory); }} className="glass-panel flex min-h-32 flex-col justify-between rounded-2xl p-5 text-left transition hover:-translate-y-0.5 hover:bg-white/90 active:scale-[.98] motion-reduce:transform-none"><strong className="text-xl">{value}</strong><span className="flex items-center justify-between text-sm text-[#607d8e]">{catalog.filter((product) => product.category === value).length} products <span aria-hidden="true">→</span></span></button>)}</div>
         </>}
         {productMode !== "category" && <>
           <button type="button" onClick={() => setProductMode("category")} className="mb-4 min-h-11 rounded-xl px-2 text-sm font-semibold text-[#176b97] hover:bg-white/70">← All categories</button>
