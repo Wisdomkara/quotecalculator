@@ -17,9 +17,20 @@ A private web app for approved business users to build product quotations in Nig
 
 `web/` contains a mobile-first app, built with Next.js, TypeScript, and Tailwind CSS. The opening screen has two primary actions: **Make a quote** and **Add New Product**. The product wizard asks one question at a time and follows the selected PPR, PVC, or General path. Existing options are selectable, and type, size, and product names can be entered. It checks for an existing product, shows its prices, and updates that product instead of making a duplicate. At least one price is required. The product catalogue can also be browsed and products removed. The quote builder uses the same groups and displays item, group, and grand totals. On wider screens the calculation stays beside the form; on phones the total stays above the three bottom tabs.
 
-The supplied `Plumbing_Price_List.xlsx` is imported as the initial catalogue. Its repeated rows are deduplicated. Prices marked as placeholders in the workbook remain unpriced and cannot be quoted until updated. The `scripts/import_price_list.py` script regenerates `web/src/data/price-list.json` from that workbook. General products without supplied prices also show **Price needed**. Prices from the older example images are no longer the initial catalogue.
+The supplied `Plumbing_Price_List.xlsx` is imported as the initial catalogue. Its repeated rows are deduplicated. Prices marked as placeholders in the workbook remain unpriced and cannot be quoted until updated. The `scripts/import_price_list.py` script regenerates `web/src/data/price-list.json` from that workbook, and `scripts/generate_seed_sql.mjs` generates `supabase/seed.sql` (428 variants across PPR, PVC, and General). General products without supplied prices also show **Price needed**. Prices from the older example images are no longer the initial catalogue.
 
-Manual product entry, price changes, quote building, optional charges, local draft saving, recently used products, and History copying work in the browser. Generating a PDF downloads the quotation, saves its product and price snapshots in History, and clears the form. History can regenerate the PDF, copy a quote, or clear one or all entries. These records are stored on the current device only. A service worker caches the app shell and static assets for repeat visits; navigation checks the network first. Selecting another Excel file does not import it yet. Sign-in, shared storage across devices, install prompts, and native PDF sharing are not connected yet.
+### Supabase & authentication (completed)
+
+- **Tables & RLS live in Supabase (`supabase/migrations/`):**
+  - `public.approved_emails` — SQL-managed allowlist supporting `'owner'`, `'staff'`, and `'software-developer'` roles (`20261217143303_shared_catalog_and_auth.sql` + `20261217145548_allow_software_developer_role.sql`).
+  - `public.products` — Shared product catalogue across PPR, PVC, and General with soft-delete (`removed_at`) and active identity uniqueness index. Seeded via `supabase/seed.sql` (428 rows).
+  - `public.quotes` — Shared quotation history storing customer details, line-item/price snapshots (`items` JSONB), and additional charges (`charges` JSONB).
+  - Row Level Security (RLS) enabled on all three tables; unauthenticated (`anon`) access is revoked, and only active approved emails can read/write products and quotes.
+  - `public.restrict_signup_to_approved_emails` Postgres function created for the **Authentication → Hooks → Before User Created** hook so only SQL-approved emails can sign in.
+- **Frontend connected (`web/src/lib/supabase.ts`, `web/src/lib/shared-data.ts`, `web/src/app/sign-in.tsx`, `web/src/app/page.tsx`):**
+  - Sign-in screen uses Supabase email magic links (no public sign-up flow).
+  - Products and saved quotations sync directly with Supabase across devices; in-progress quote drafts remain stored locally per device/user (`quotation-maker-draft-<userId>`).
+  - See `supabase/README.md` for SQL commands to add/deactivate approved emails and deployment setup.
 
 `output/pdf/sample-quotation-letterhead.pdf` is a rendered example using the supplied random letterhead. Unit prices and amounts are centered in aligned columns. The same sample is linked from the quote preview. It is not a final company template.
 
@@ -31,16 +42,32 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000.
+Copy `web/env.example` to `web/.env.local` with your Supabase URL and publishable key, then open http://localhost:3000.
 
 ## Build sequence
 
-1. Review the phone screen and sample PDF layout.
-2. Add Supabase projects, schema migrations, private storage, account approval, and Row Level Security. Access policies will treat approved owner and staff accounts equally.
-3. Add product management and validated Excel preview/import. Archive removed products and keep an audit log.
-4. Add saved quotations. The server will calculate totals from stored decimal prices, and quotation items will store price and product snapshots.
-5. Generate signed PDFs on the provided letterhead, then add phone sharing and download fallback.
-6. Add monitoring, backup/restore practice, accessibility checks, security review, and deployment.
+1. ~~Review the phone screen and sample PDF layout.~~ (Done)
+2. ~~Add Supabase project, schema migrations, account approval allowlist, seed catalogue, and Row Level Security.~~ (Done — private storage for final letterhead/signature still pending final assets)
+3. Add validated Excel preview/import and product edit audit log (optional `product_audit_logs` table).
+4. Add server-side quotation total verification if needed (saved quotations and price snapshots are already live in `public.quotes`).
+5. Replace the sample letterhead with the final company letterhead PDF and signature file (stored in private Supabase Storage), then add phone sharing and download fallback.
+6. Add monitoring, backup/restore practice, accessibility checks, security review, and production Vercel environment setup.
+
+## Progress log (continue from here)
+
+- **Done (2026-12-17):**
+  - Created and applied Supabase schema (`approved_emails`, `products`, `quotes`, RLS policies, and `restrict_signup_to_approved_emails` hook function).
+  - Generated and verified `supabase/seed.sql` (428 unique product variants) and seeded the Supabase project.
+  - Expanded `approved_emails.role` constraint and app types to allow `'owner'`, `'staff'`, and `'software-developer'`, and added the initial developer email in Supabase.
+  - Configured Supabase Auth URL Configuration with the Vercel URL.
+  - Wired Next.js frontend to Supabase Auth and shared `products` / `quotes` tables (`npm run lint` and `npm run build` passing).
+  - Added `supabase/.temp/` to `.gitignore`.
+- **Next steps to continue later:**
+  1. Ensure `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are set in Vercel Project Settings → Environment Variables and redeploy.
+  2. Confirm the **Before User Created** hook (`public.restrict_signup_to_approved_emails`) is enabled in Supabase **Authentication → Hooks**.
+  3. Test end-to-end magic-link sign-in on the Vercel URL (and add `http://localhost:3000` to Redirect URLs if testing locally), verify all 428 products load, and test creating/editing a product and saving a quotation.
+  4. Update placeholder prices in the catalogue and add real owner/staff emails to `public.approved_emails`.
+  5. When ready, supply the final company letterhead PDF + signature file and connect Excel upload import.
 
 ## Inputs still needed
 
