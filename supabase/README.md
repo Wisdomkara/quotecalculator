@@ -4,7 +4,7 @@ The app uses email magic links and an SQL-managed email allowlist. Owner, staff,
 
 ## Apply the database setup
 
-1. Run `migrations/20261217143303_shared_catalog_and_auth.sql` in the project's SQL Editor, or apply it with the Supabase CLI after linking this repository to the project.
+1. Run `migrations/20261217143303_shared_catalog_and_auth.sql`, then `migrations/20261217145548_allow_software_developer_role.sql` in the project's SQL Editor, or apply both in order with the Supabase CLI after linking this repository to the project.
 2. Run `seed.sql` once to load the supplied PPR and PVC prices and the unpriced General product list. It inserts 428 catalogue variants and does not overwrite existing IDs.
 3. In **Authentication → Hooks**, enable the **Before User Created** SQL hook and select `public.restrict_signup_to_approved_emails`. This prevents unlisted emails from creating Auth users. The database policies protect products and quotations even before the hook is enabled.
 4. In **Authentication → URL Configuration**, set the deployed app URL as the Site URL and allow `http://localhost:3000` for local development. Magic links must return to an allowed URL.

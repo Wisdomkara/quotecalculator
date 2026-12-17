@@ -93,14 +93,19 @@ export async function importProducts(catalog: Product[], imported: ImportedProdu
 
   let added = 0;
   let updated = 0;
-  const rows: Product[] = imported.map((item) => {
+  let preserved = 0;
+  const rows: Product[] = imported.flatMap((item) => {
     const existing = existingByVariant.get(variantIdentity(item));
+    if (existing && existing.priceKobo > 0 && item.priceKobo === 0) {
+      preserved++;
+      return [];
+    }
     if (existing) {
       updated++;
-      return { ...item, id: existing.id };
+      return [{ ...item, id: existing.id }];
     }
     added++;
-    return { ...item, id: crypto.randomUUID() };
+    return [{ ...item, id: crypto.randomUUID() }];
   });
 
   // Upsert in batches of 100 to stay well within request size limits.
@@ -122,7 +127,7 @@ export async function importProducts(catalog: Product[], imported: ImportedProdu
   }
 
   const shared = await loadSharedData();
-  return { added, updated, total: rows.length, products: shared.products };
+  return { added, updated, preserved, total: rows.length, products: shared.products };
 }
 
 export async function saveQuote(quote: SavedQuote) {

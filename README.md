@@ -19,7 +19,7 @@ A private web app for approved business users to build product quotations in Nig
 
 The supplied `Plumbing_Price_List.xlsx` is imported as the initial catalogue. Its repeated rows are deduplicated. Prices marked as placeholders in the workbook remain unpriced and cannot be quoted until updated. The `scripts/import_price_list.py` script regenerates `web/src/data/price-list.json` from that workbook, and `scripts/generate_seed_sql.mjs` generates `supabase/seed.sql` (428 variants across PPR, PVC, and General). General products without supplied prices also show **Price needed**. Prices from the older example images are no longer the initial catalogue.
 
-### Supabase & authentication (completed)
+### Supabase & authentication (implemented; live hook still needs confirmation)
 
 - **Tables & RLS live in Supabase (`supabase/migrations/`):**
   - `public.approved_emails` — SQL-managed allowlist supporting `'owner'`, `'staff'`, and `'software-developer'` roles (`20261217143303_shared_catalog_and_auth.sql` + `20261217145548_allow_software_developer_role.sql`).
@@ -30,7 +30,7 @@ The supplied `Plumbing_Price_List.xlsx` is imported as the initial catalogue. It
 - **Frontend connected (`web/src/lib/supabase.ts`, `web/src/lib/shared-data.ts`, `web/src/app/sign-in.tsx`, `web/src/app/page.tsx`):**
   - Sign-in screen uses Supabase email magic links (no public sign-up flow).
   - Products and saved quotations sync directly with Supabase across devices; in-progress quote drafts remain stored locally per device/user (`quotation-maker-draft-<userId>`).
-  - Direct in-app Excel upload (`web/src/lib/excel-import.ts`) parses `.xlsx`, `.xls`, and `.csv` workbooks (supporting both standard headings `Category · Section · Type · Size · Name · Company · Price · Status · Note` and multi-brand price columns), upserts directly into Supabase `public.products` with no preview step, handles missing headings gracefully for manual completion later, and provides a one-click downloadable `.xlsx` template.
+  - Direct in-app Excel upload (`web/src/lib/excel-import.ts`) parses `.xlsx`, `.xls`, and `.csv` workbooks (supporting both standard headings `Category · Section · Type · Size · Name · Company · Price · Status · Note` and multi-brand price columns), shows a review before saving, preserves existing prices when imported prices are blank, and provides a downloadable `.xlsx` template.
   - See `supabase/README.md` for SQL commands to add/deactivate approved emails and deployment setup.
 
 `output/pdf/sample-quotation-letterhead.pdf` (and `web/public/sample-quotation-letterhead.pdf`) is a rendered example using the Crystal Water Engineering Services Ltd letterhead (`web/public/letterhead-template.pdf`). Unit prices and amounts are centered in aligned columns inside the letterhead's safe area.
@@ -51,7 +51,7 @@ Copy `web/env.example` to `web/.env.local` with your Supabase URL and publishabl
 2. ~~Add Supabase project, schema migrations, account approval allowlist, seed catalogue, and Row Level Security.~~ (Done — private storage for final letterhead/signature still pending final assets)
 3. Add validated Excel preview/import and product edit audit log (optional `product_audit_logs` table).
 4. Add server-side quotation total verification if needed (saved quotations and price snapshots are already live in `public.quotes`).
-5. Replace the sample letterhead with the final company letterhead PDF and signature file (stored in private Supabase Storage), then add phone sharing and download fallback.
+5. Confirm the final company letterhead PDF and signature file (stored in private Supabase Storage), then add phone sharing and download fallback.
 6. Add monitoring, backup/restore practice, accessibility checks, security review, and production Vercel environment setup.
 
 ## Progress log (continue from here)
@@ -82,10 +82,9 @@ Copy `web/env.example` to `web/.env.local` with your Supabase URL and publishabl
 
 ## Inputs still needed
 
-- Final company letterhead PDF and signature file. The current letterhead is a sample only.
+- Confirmation that the current letterhead is final, and a signature file if one should appear on PDFs.
 - Confirmation of current product prices before using them for live customer quotations. The supplied workbook explicitly marks some prices as placeholders.
-- Approved account email addresses when authentication is configured.
-- Supabase and Vercel project access when deployment begins.
+- Additional approved account email addresses, added through Supabase SQL.
 
 The assets and credentials are intentionally absent from the repository.
 

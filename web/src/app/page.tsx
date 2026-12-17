@@ -5,7 +5,7 @@ import { makeQuotePdf } from "@/lib/quote-pdf";
 import ProductWizard, { WizardAnswers } from "./product-wizard";
 import { groups, identity, Product } from "@/lib/product";
 import { ApprovedRole, changeProductPrice, Charge, importProducts, Item, loadApproval, loadSharedData, removeProductVariants, removeQuotes, saveProductVariants, saveQuote, SavedQuote } from "@/lib/shared-data";
-import { downloadExcelTemplate, EXCEL_TEMPLATE_HEADERS, parseExcelProducts } from "@/lib/excel-import";
+import { downloadExcelTemplate, EXCEL_TEMPLATE_HEADERS, ExcelParseResult, parseExcelProducts } from "@/lib/excel-import";
 import { supabase } from "@/lib/supabase";
 import SignIn from "./sign-in";
 import InstallAppButton from "./install-prompt";
@@ -45,6 +45,7 @@ export default function Home() {
   const [editingId, setEditingId] = useState("");
   const [priceDraft, setPriceDraft] = useState("");
   const [uploadFileName, setUploadFileName] = useState("");
+  const [uploadPreview, setUploadPreview] = useState<ExcelParseResult | null>(null);
   const [uploadStatus, setUploadStatus] = useState<{ kind: "idle" | "working" | "done" | "error"; message: string }>({ kind: "idle", message: "" });
   const [ready, setReady] = useState(false);
   const [authStatus, setAuthStatus] = useState<"loading" | "signed-out" | "denied" | "ready" | "error">(supabase ? "loading" : "error");
@@ -73,6 +74,7 @@ export default function Home() {
     if (!client) return;
     let active = true;
     let request = 0;
+    let workspaceUserId = "";
     const refresh = async () => {
       const current = ++request;
       try {
@@ -82,6 +84,7 @@ export default function Home() {
         if (error) throw error;
         if (!active || current !== request) return;
         if (!data.user?.email) {
+          workspaceUserId = "";
           setAuthStatus("signed-out"); setAuthEmail(""); setAuthRole(null); setAuthUserId(""); setReady(false);
           setCatalog([]); setHistory([]); return;
         }
@@ -90,15 +93,19 @@ export default function Home() {
         const role = await loadApproval(email);
         if (!active || current !== request) return;
         if (!role) {
+          workspaceUserId = "";
           setAuthStatus("denied"); setAuthRole(null); setAuthUserId(""); setReady(false);
           setCatalog([]); setHistory([]); return;
         }
+        if (workspaceUserId === data.user.id) return;
         const shared = await loadSharedData();
         if (!active || current !== request) return;
         setCatalog(shared.products); setHistory(shared.quotes);
-        setAuthRole(role); setReady(false); setAuthUserId(data.user.id); setAuthStatus("ready");
+        workspaceUserId = data.user.id;
+        setAuthRole(role); setAuthUserId(data.user.id); setAuthStatus("ready");
       } catch (error) {
         if (!active || current !== request) return;
+        if (workspaceUserId) return;
         setAuthError(error instanceof Error ? error.message : "Could not connect to Supabase.");
         setAuthStatus("error");
       }
@@ -279,7 +286,8 @@ export default function Home() {
   async function handleExcelUpload(file: File | undefined) {
     if (!file || saving) return;
     setUploadFileName(file.name);
-    setUploadStatus({ kind: "working", message: "Reading workbook and saving to Supabase…" });
+    setUploadPreview(null);
+    setUploadStatus({ kind: "working", message: "Reading workbook…" });
     setSaving(true);
     try {
       const parsed = await parseExcelProducts(file);
@@ -287,17 +295,33 @@ export default function Home() {
         setUploadStatus({ kind: "error", message: "No product rows were found. Make sure the sheet has a Name (or Pipe) column and at least one row." });
         return;
       }
-      const result = await importProducts(catalog, parsed.products);
+      setUploadPreview(parsed);
+      setUploadStatus({ kind: "idle", message: "" });
+    } catch (error) {
+      setUploadStatus({ kind: "error", message: error instanceof Error ? error.message : "Could not read this Excel file." });
+    } finally {
+      setSaving(false);
+    }
+  }
+  async function confirmExcelUpload() {
+    if (!uploadPreview || saving) return;
+    setUploadStatus({ kind: "working", message: "Saving products to Supabase…" });
+    setSaving(true);
+    try {
+      const latest = await loadSharedData();
+      const result = await importProducts(latest.products, uploadPreview.products);
       setCatalog(result.products);
       const parts = [`Saved ${result.total} variants (${result.added} new, ${result.updated} updated) to Supabase.`];
-      if (parsed.missingHeadings.length) {
-        parts.push(`Missing headings: ${parsed.missingHeadings.join(", ")} — you can fill those in manually in Products.`);
+      if (result.preserved) parts.push(`${result.preserved} existing prices were kept because the file had no price for them.`);
+      if (uploadPreview.missingHeadings.length) {
+        parts.push(`Missing headings: ${uploadPreview.missingHeadings.join(", ")}.`);
       }
-      if (parsed.skippedRows > 0) {
-        parts.push(`${parsed.skippedRows} empty/unnamed ${parsed.skippedRows === 1 ? "row was" : "rows were"} skipped.`);
+      if (uploadPreview.skippedRows > 0) {
+        parts.push(`${uploadPreview.skippedRows} empty/unnamed ${uploadPreview.skippedRows === 1 ? "row was" : "rows were"} skipped.`);
       }
       const message = parts.join(" ");
       setUploadStatus({ kind: "done", message });
+      setUploadPreview(null);
       setNotice(`Imported ${result.total} product variants`);
     } catch (error) {
       setUploadStatus({ kind: "error", message: error instanceof Error ? error.message : "Could not import this Excel file." });
@@ -855,7 +879,7 @@ export default function Home() {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <h2 className="text-xl font-bold text-[#0f3b6e]">Upload a price list</h2>
-                      <p className="mt-1.5 text-sm text-[#5c6a78]">Upload an Excel file (.xlsx, .xls, or .csv) to add or update products directly in Supabase. Any missing headings will be left blank or unpriced so you can add them manually later.</p>
+                      <p className="mt-1.5 text-sm text-[#5c6a78]">Select an Excel or CSV file, review the products, then confirm the import. Existing prices stay in place when the file has no price.</p>
                     </div>
                     <button type="button" onClick={downloadExcelTemplate} className="tap min-h-11 rounded-xl border border-[#0f3b6e] bg-white px-4 text-xs font-bold text-[#0f3b6e] hover:bg-[#f1f5fa]">Download Excel template</button>
                   </div>
@@ -865,10 +889,19 @@ export default function Home() {
                     <p className="mt-1 text-[#6d7b89]">Multi-brand price columns (Formul, Sanica, China, Top Choice Nigeria Long, Top Choice Nigeria Short, Nigeria, Foreign) are also supported automatically.</p>
                   </div>
                   <label className="tap mt-5 block cursor-pointer rounded-xl border-2 border-dashed border-[#c9c5ba] bg-[#fcfbf9] p-6 text-center text-sm font-bold text-[#0f3b6e] hover:border-[#0f3b6e] hover:bg-[#f6f8fb]">
-                    {uploadStatus.kind === "working" ? "Uploading to Supabase…" : "Select Excel file to import (.xlsx, .xls, .csv)"}
+                    {uploadStatus.kind === "working" ? uploadStatus.message : "Select Excel file to import (.xlsx, .xls, .csv)"}
                     <input type="file" accept=".xlsx,.xls,.csv" disabled={saving} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; void handleExcelUpload(file); }} className="mt-3 block w-full text-xs font-normal text-[#5c6a78]" />
                   </label>
                   {uploadFileName && <p className="mt-3 text-xs text-[#6d7b89]">File: {uploadFileName}</p>}
+                  {uploadPreview && <div className="mt-4 rounded-xl border border-[#cddbec] bg-[#f1f6fc] p-4 text-sm text-[#2d3e50]">
+                    <h3 className="font-bold text-[#0f3b6e]">Review import · {uploadPreview.products.length} variants</h3>
+                    <p className="mt-1">{uploadPreview.products.filter((product) => product.priceKobo > 0).length} priced · {uploadPreview.products.filter((product) => product.priceKobo === 0).length} without a price · {uploadPreview.skippedRows} skipped rows</p>
+                    {uploadPreview.missingHeadings.length > 0 && <p className="mt-2 font-semibold text-[#b93218]">Missing headings: {uploadPreview.missingHeadings.join(", ")}. Check the inferred values below before saving.</p>}
+                    <div className="mt-3 max-h-52 overflow-auto rounded-lg bg-white p-2">
+                      {uploadPreview.products.map((product, index) => <p key={`${index}-${product.name}`} className="border-b border-[#eceae4] px-2 py-2 last:border-0">{product.category} · {product.section || "General"} · {product.type} · {product.name} · {product.size} · {product.company} — {product.priceKobo > 0 ? money(product.priceKobo) : "Price needed"}</p>)}
+                    </div>
+                    <div className="mt-4 flex flex-wrap gap-2"><button type="button" disabled={saving} onClick={() => void confirmExcelUpload()} className="tap min-h-11 rounded-xl bg-[#0f3b6e] px-5 font-bold text-white">Confirm import</button><button type="button" onClick={() => setUploadPreview(null)} className="tap min-h-11 rounded-xl border border-[#0f3b6e] px-5 font-bold text-[#0f3b6e]">Cancel</button></div>
+                  </div>}
                   {uploadStatus.kind === "working" && <p role="status" className="panel-enter mt-3 rounded-xl border border-[#cddbec] bg-[#f1f6fc] px-4 py-3 text-sm text-[#0f3b6e]">{uploadStatus.message}</p>}
                   {uploadStatus.kind === "done" && <p role="status" className="panel-enter mt-3 rounded-xl border border-[#c9e5d3] bg-[#edf8f1] px-4 py-3 text-sm text-[#245c3c]">{uploadStatus.message}</p>}
                   {uploadStatus.kind === "error" && <p role="alert" className="panel-enter mt-3 rounded-xl border border-[#f5ccc4] bg-[#fff2ef] px-4 py-3 text-sm text-[#b93218]">{uploadStatus.message}</p>}
