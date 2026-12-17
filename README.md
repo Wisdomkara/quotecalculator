@@ -8,14 +8,14 @@ A private web app for approved business users to build product quotations in Nig
 - Multiple approved owner and staff accounts may exist.
 - Owner and staff accounts have the same capabilities, including product management.
 - Customers do not sign in.
-- Product selection follows the PPR, PVC, or General group, then the available section, type, size, product, price option, and quantity.
+- Product selection starts with Pipes, Fittings, or General. Pipes and Fittings then offer PPR or PVC, followed by the available type, size, product, price option, and quantity.
 - Quotations have no discount or VAT.
 - Labour, service, carriage, or other charges may be added manually. When none are added, the total is the sum of product category totals.
 - Products without a listed manufacturer use `Unspecified` as the company choice.
 
 ## Current state
 
-`web/` contains a mobile-first app, built with Next.js, TypeScript, and Tailwind CSS. The opening screen has two primary actions: **Make a quote** and **Add New Product**. The product wizard asks one question at a time and follows the selected PPR, PVC, or General path. Existing options are selectable, and type, size, and product names can be entered. It checks for an existing product, shows its prices, and updates that product instead of making a duplicate. At least one price is required. The product catalogue can also be browsed and products removed. The quote builder uses the same groups and displays item, group, and grand totals. On wider screens the calculation stays beside the form; on phones the total stays above the three bottom tabs.
+`web/` contains a mobile-first app, built with Next.js, TypeScript, and Tailwind CSS. The opening screen has two primary actions: **Make a quote** and **Add New Product**. The product wizard asks one question at a time: Pipes, Fittings, or General first; PPR or PVC next for Pipes and Fittings. PPR has PPR, Threaded, Gumming, and Clipping types. PVC pipes use separate Top Choice Nigeria Long, Top Choice Nigeria Short, and Foreign prices; PVC fittings use Nigeria and Foreign prices, following the supplied workbook. Existing options are selectable, and type, size, and product names can be entered. It checks for an existing product, shows its prices, and updates that product instead of making a duplicate. At least one price is required. The product catalogue can also be browsed and products removed. The quote builder follows the same category order and displays item, category, and grand totals. On wider screens the calculation stays beside the form; on phones the total stays above the three bottom tabs.
 
 The supplied `Plumbing_Price_List.xlsx` is imported as the initial catalogue. Its repeated rows are deduplicated. Prices marked as placeholders in the workbook remain unpriced and cannot be quoted until updated. The `scripts/import_price_list.py` script regenerates `web/src/data/price-list.json` from that workbook, and `scripts/generate_seed_sql.mjs` generates `supabase/seed.sql` (428 variants across PPR, PVC, and General). General products without supplied prices also show **Price needed**. Prices from the older example images are no longer the initial catalogue.
 

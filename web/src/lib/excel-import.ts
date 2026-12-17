@@ -44,6 +44,7 @@ const HEADER_ALIASES: Record<string, string> = {
   material: "type",
   subtype: "type",
   size: "size",
+  "size (inches)": "size",
   dimension: "size",
   dimensions: "size",
   name: "name",
@@ -65,6 +66,7 @@ const HEADER_ALIASES: Record<string, string> = {
   amount: "price",
   cost: "price",
   status: "status",
+  "price status": "status",
   note: "note",
   notes: "note",
   remark: "note",
@@ -146,7 +148,7 @@ export async function parseExcelProducts(file: File): Promise<ExcelParseResult> 
         colIndex[mapped] = idx;
         seenFields.add(mapped);
       }
-      const brand = BRAND_PRICE_COLUMNS[header];
+      const brand = BRAND_PRICE_COLUMNS[header.replace(/(?: price)?\s*\(₦\)$/, "").replace(/ price$/, "")];
       if (brand) {
         brandCols.push({ company: brand, index: idx });
         hasMultiBrandPrices = true;
@@ -170,7 +172,7 @@ export async function parseExcelProducts(file: File): Promise<ExcelParseResult> 
       const rawNote = get("note");
 
       const category = normalizeCategory(rawCategory, sheetName);
-      const section = normalizeSection(rawSection, category, rawName, sheetName);
+      const section = normalizeSection(rawSection || rawCategory, category, rawName, sheetName);
       const name = rawName || (section === "Pipes" ? (category === "PVC" ? "PVC Pipe" : "Pipe") : "");
 
       if (!name) {

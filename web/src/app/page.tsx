@@ -3,14 +3,15 @@
 import { useEffect, useState } from "react";
 import { makeQuotePdf } from "@/lib/quote-pdf";
 import ProductWizard, { WizardAnswers } from "./product-wizard";
-import { groups, identity, Product } from "@/lib/product";
+import { identity, Product } from "@/lib/product";
 import { ApprovedRole, changeProductPrice, Charge, importProducts, Item, loadApproval, loadSharedData, removeProductVariants, removeQuotes, saveProductVariants, saveQuote, SavedQuote } from "@/lib/shared-data";
 import { downloadExcelTemplate, EXCEL_TEMPLATE_HEADERS, ExcelParseResult, parseExcelProducts } from "@/lib/excel-import";
 import { supabase } from "@/lib/supabase";
 import SignIn from "./sign-in";
 import InstallAppButton from "./install-prompt";
 
-const categories = [...groups];
+const categories = ["Pipes", "Fittings", "General"];
+const productSection = (product: Product) => product.category === "General" ? "General" : product.section || "";
 const money = (kobo: number) => new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN" }).format(kobo / 100);
 const unique = (values: string[]) => [...new Set(values)];
 function parseNaira(value: string) {
@@ -35,7 +36,7 @@ function NavIcon({ kind, className = "size-5" }: { kind: "quote" | "products" | 
 export default function Home() {
   const [tab, setTab] = useState<"home" | "quote" | "history" | "products">("home");
   const [productMode, setProductMode] = useState<"category" | "choose" | "wizard" | "upload">("category");
-  const [productCategory, setProductCategory] = useState("PPR");
+  const [productCategory, setProductCategory] = useState("Pipes");
   const [productSearch, setProductSearch] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [catalog, setCatalog] = useState<Product[]>([]);
@@ -54,7 +55,7 @@ export default function Home() {
   const [authUserId, setAuthUserId] = useState("");
   const [authError, setAuthError] = useState(supabase ? "" : "Supabase settings are missing for this deployment.");
   const [saving, setSaving] = useState(false);
-  const [category, setCategory] = useState("PPR");
+  const [category, setCategory] = useState("");
   const [section, setSection] = useState("");
   const [type, setType] = useState("");
   const [company, setCompany] = useState("");
@@ -185,7 +186,7 @@ export default function Home() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
   function changeCategory(next: string) {
-    setCategory(next); setSection(""); setType(""); setCompany(""); setSize(""); setProductName("");
+    setSection(next === "General" ? "" : next); setCategory(next === "General" ? "General" : ""); setType(""); setCompany(""); setSize(""); setProductName("");
   }
   function addItem() {
     if (!selected || selected.priceKobo <= 0 || !Number.isSafeInteger(quantity) || quantity < 1) return;
@@ -206,7 +207,7 @@ export default function Home() {
   }
   function clearQuote() {
     setCustomer(""); setContact(""); setItems([]); setCharges([]);
-    setCategory("PPR"); setSection(""); setType(""); setCompany(""); setSize(""); setProductName(""); setQuantity(1);
+    setCategory(""); setSection(""); setType(""); setCompany(""); setSize(""); setProductName(""); setQuantity(1);
     setChargeLabel("Labour"); setChargeAmount("");
   }
   function downloadPdf(bytes: Uint8Array, name: string) {
@@ -267,7 +268,7 @@ export default function Home() {
     try {
       const next = await saveProductVariants(catalog, base, prices);
       setCatalog(next);
-      setProductCategory(answers.group);
+      setProductCategory(answers.group === "General" ? "General" : answers.section);
       setProductMode("choose");
       setNotice("Product saved for everyone");
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not save product."); }
@@ -341,7 +342,7 @@ export default function Home() {
   }
 
   const recent = recentIds.map((id) => catalog.find((p) => p.id === id)).filter((p): p is Product => Boolean(p));
-  const productsInGroup = catalog.filter((product) => product.category === productCategory);
+  const productsInGroup = catalog.filter((product) => productSection(product) === productCategory);
   const productRows = [...productsInGroup.reduce((map, product) => {
     const key = identity(product);
     map.set(key, [...(map.get(key) || []), product]);
@@ -418,7 +419,7 @@ export default function Home() {
                 className={`tap flex min-h-11 items-center justify-between rounded-xl border px-3.5 text-left text-sm font-semibold ${activeCat ? "border-[#e04826] bg-[#fff1ed] text-[#e04826]" : "border-white/80 bg-white/55 text-[#2d3e50] hover:bg-white/85"}`}
               >
                 <span>{value}</span>
-                <span className="text-xs opacity-75">{new Set(catalog.filter((p) => p.category === value).map(identity)).size}</span>
+                <span className="text-xs opacity-75">{new Set(catalog.filter((p) => productSection(p) === value).map(identity)).size}</span>
               </button>
             );
           })}
@@ -568,9 +569,9 @@ export default function Home() {
                       <button
                         key={value}
                         type="button"
-                        aria-pressed={category === value}
+                        aria-pressed={(value === "General" ? category === "General" : section === value)}
                         onClick={() => changeCategory(value)}
-                        className={`tap min-h-11 rounded-lg text-sm font-bold ${category === value ? "bg-[#0f3b6e] text-white shadow-xs" : "text-[#425466] hover:bg-white/75"}`}
+                        className={`tap min-h-11 rounded-lg text-sm font-bold ${(value === "General" ? category === "General" : section === value) ? "bg-[#0f3b6e] text-white shadow-xs" : "text-[#425466] hover:bg-white/75"}`}
                       >
                         {value}
                       </button>
@@ -578,12 +579,13 @@ export default function Home() {
                   </div>
 
                   <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                    {category !== "General" && (
+                    {section && (
                       <label className={label}>
-                        Pipes or fittings
-                        <select className={field} value={section} onChange={(e) => { setSection(e.target.value); setType(""); setSize(""); setProductName(""); setCompany(""); }}>
-                          <option value="">Select one</option>
-                          {unique(categoryProducts.map((p) => p.section || "")).filter(Boolean).map((value) => <option key={value}>{value}</option>)}
+                        Material
+                        <select className={field} value={category} onChange={(e) => { setCategory(e.target.value); setType(""); setSize(""); setProductName(""); setCompany(""); }}>
+                          <option value="">Select PPR or PVC</option>
+                          <option value="PPR">PPR</option>
+                          <option value="PVC">PVC</option>
                         </select>
                       </label>
                     )}
@@ -607,9 +609,9 @@ export default function Home() {
                     )}
                     <label className={label}>
                       Size
-                      <select className={field} value={size} disabled={category === "General" ? !productName : !section || (category === "PPR" && !type)} onChange={(e) => { const next = e.target.value; setSize(next); setProductName(section === "Pipes" ? (category === "PVC" ? "PVC Pipe" : "Pipe") : category === "General" ? productName : ""); setCompany(""); }}>
+                      <select className={field} value={size} disabled={category === "General" ? !productName : !category || (category === "PPR" && !type)} onChange={(e) => { const next = e.target.value; setSize(next); setProductName(section === "Pipes" ? (category === "PVC" ? "PVC Pipe" : "Pipe") : category === "General" ? productName : ""); setCompany(""); }}>
                         <option value="">Select a size</option>
-                        {unique(typeProducts.filter((p) => category !== "General" || p.name === productName).map((p) => p.size)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map((value) => <option key={value}>{value}</option>)}
+                        {unique((category === "PPR" ? sectionProducts : typeProducts).filter((p) => category !== "General" || p.name === productName).map((p) => p.size)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map((value) => <option key={value}>{value}</option>)}
                       </select>
                     </label>
                     {category !== "General" && section === "Fittings" && (
@@ -625,7 +627,7 @@ export default function Home() {
                       Brand &amp; Price
                       <select className={field} value={company} disabled={!productName || !size} onChange={(e) => setCompany(e.target.value)}>
                         <option value="">Select a price</option>
-                        {unique(nameProducts.map((p) => p.company)).filter((value) => value !== "Unpriced").map((value) => <option key={value}>{value}</option>)}
+                        {nameProducts.filter((p) => p.priceKobo > 0).map((product) => <option key={product.id} value={product.company}>{product.company} — {money(product.priceKobo)}</option>)}
                       </select>
                     </label>
                     <div>
@@ -686,10 +688,10 @@ export default function Home() {
                     <p className="mt-4 rounded-xl bg-[#faf9f6] px-4 py-6 text-center text-sm text-[#7b8894]">Your selected materials will appear here.</p>
                   )}
                   <div className="mt-4 border-t border-[#eceae4] pt-3.5">
-                    {categories.filter((value) => items.some((item) => item.product.category === value)).map((value) => (
+                    {categories.filter((value) => items.some((item) => productSection(item.product) === value)).map((value) => (
                       <div key={value} className="flex justify-between py-1 text-sm text-[#5c6a78]">
                         <span>{value}</span>
-                        <strong className="tabular-nums text-[#16263a]">{money(items.filter((item) => item.product.category === value).reduce((sum, item) => sum + item.product.priceKobo * item.quantity, 0))}</strong>
+                        <strong className="tabular-nums text-[#16263a]">{money(items.filter((item) => productSection(item.product) === value).reduce((sum, item) => sum + item.product.priceKobo * item.quantity, 0))}</strong>
                       </div>
                     ))}
                     <div className="mt-2 flex justify-between border-t border-[#eceae4] pt-3 text-sm font-bold">
@@ -864,7 +866,7 @@ export default function Home() {
                       >
                         <strong className="text-xl text-[#0f3b6e]">{value}</strong>
                         <span className="flex items-center justify-between text-sm text-[#5c6a78]">
-                          <span><strong className="tabular-nums text-[#16263a]">{new Set(catalog.filter((product) => product.category === value).map(identity)).size}</strong> products</span>
+                          <span><strong className="tabular-nums text-[#16263a]">{new Set(catalog.filter((product) => productSection(product) === value).map(identity)).size}</strong> products</span>
                           <span className="text-[#e04826] transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true">→</span>
                         </span>
                       </button>
