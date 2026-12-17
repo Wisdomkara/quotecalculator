@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { makeQuotePdf } from "@/lib/quote-pdf";
 
 type Product = { id: string; category: string; name: string; type: string; company: string; size: string; priceKobo: number };
 type Item = { id: string; product: Product; quantity: number };
@@ -82,9 +83,11 @@ export default function Home() {
   }, []);
   useEffect(() => {
     if (!ready) return;
-    localStorage.setItem("quotation-maker-preview-v1", JSON.stringify({
-      catalog, recentIds, history, draft: { customer, contact, items, charges },
-    }));
+    try {
+      localStorage.setItem("quotation-maker-preview-v1", JSON.stringify({
+        catalog, recentIds, history, draft: { customer, contact, items, charges },
+      }));
+    } catch { window.setTimeout(() => setNotice("Device storage is full; this draft was not saved."), 0); }
   }, [ready, catalog, recentIds, history, customer, contact, items, charges]);
   useEffect(() => {
     if (!notice) return;
@@ -118,10 +121,33 @@ export default function Home() {
     setCharges((current) => [...current, { id: crypto.randomUUID(), label: chargeLabel.trim(), amountKobo }]);
     setChargeAmount(""); setNotice("Charge added");
   }
-  function saveQuote() {
+  function clearQuote() {
+    setCustomer(""); setContact(""); setItems([]); setCharges([]);
+    setCategory("Pipes"); setType(""); setCompany(""); setSize(""); setQuantity(1);
+    setChargeLabel("Labour"); setChargeAmount("");
+  }
+  function downloadPdf(bytes: Uint8Array, name: string) {
+    const blob = new Blob([new Uint8Array(bytes)], { type: "application/pdf" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url; link.download = name; document.body.appendChild(link); link.click(); link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+  async function generatePdf() {
     if (!customer.trim() || items.length === 0) return;
-    setHistory((current) => [{ id: crypto.randomUUID(), customer: customer.trim(), contact, items, charges, savedAt: new Date().toISOString() }, ...current]);
-    setNotice("Quotation saved to History");
+    const saved: SavedQuote = { id: crypto.randomUUID(), customer: customer.trim(), contact, items, charges, savedAt: new Date().toISOString() };
+    try {
+      downloadPdf(await makeQuotePdf(saved), `quotation-${saved.id.slice(0, 8)}.pdf`);
+      setHistory((current) => [saved, ...current]);
+      clearQuote();
+      setTab("history");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      setNotice("PDF downloaded and quotation saved to History");
+    } catch { setNotice("Could not generate PDF. Your draft is still here."); }
+  }
+  async function downloadSavedPdf(saved: SavedQuote) {
+    try { downloadPdf(await makeQuotePdf(saved), `quotation-${saved.id.slice(0, 8)}.pdf`); }
+    catch { setNotice("Could not download this PDF."); }
   }
   function copyQuote(saved: SavedQuote) {
     setCustomer(saved.customer); setContact(saved.contact);
@@ -149,11 +175,10 @@ export default function Home() {
     <header className="sticky top-0 z-30 border-b border-[#e2e9ee] bg-white/95 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
         <div className="flex items-center gap-3"><span className="grid size-9 place-items-center rounded-xl bg-[#143e57] text-lg font-bold text-white">Q</span><strong className="text-sm tracking-tight sm:text-base">Quotation Maker</strong></div>
-        <span className="rounded-full bg-[#e8f2f7] px-3 py-1.5 text-[11px] font-bold text-[#28617e]">PREVIEW</span>
       </div>
     </header>
     <main className="mx-auto max-w-6xl px-4 pb-36 pt-7 sm:px-6 lg:pb-14 lg:pt-10">
-      <div className="mb-7 lg:mb-9"><p className="mb-2 text-[11px] font-bold uppercase tracking-[.18em] text-[#27759a]">{tab === "home" ? "Your workspace" : tab === "quote" ? "New quotation" : tab}</p><h1 className="text-[29px] font-bold leading-[1.13] tracking-tight sm:text-4xl">{tab === "home" ? "What would you like to do?" : tab === "quote" ? "Make a quote" : tab === "history" ? "Quotation history" : "Product catalogue"}</h1><p className="mt-3 max-w-lg text-sm leading-relaxed text-[#677d8c]">{tab === "home" ? "Start a customer quote or add products to your price list." : tab === "quote" ? "Choose each product in order. The total updates as you add items." : tab === "history" ? "Find a saved quote or copy it to make a new one." : "Update the products and prices used in quotes."}</p></div>
+      <div className="mb-7 lg:mb-9">{tab !== "home" && <p className="mb-2 text-[11px] font-bold uppercase tracking-[.18em] text-[#27759a]">{tab === "quote" ? "New quotation" : tab}</p>}<h1 className="text-[29px] font-bold leading-[1.13] tracking-tight sm:text-4xl">{tab === "home" ? "What would you like to do?" : tab === "quote" ? "Make a quote" : tab === "history" ? "Quotation history" : "Product catalogue"}</h1>{tab !== "home" && <p className="mt-3 max-w-lg text-sm leading-relaxed text-[#677d8c]">{tab === "quote" ? "Choose each product in order. The total updates as you add items." : tab === "history" ? "Find a saved quote or copy it to make a new one." : "Update the products and prices used in quotes."}</p>}</div>
       {tab === "home" && <div className="grid gap-4 sm:grid-cols-2">
         <button type="button" onClick={() => { setTab("quote"); window.scrollTo(0, 0); }} className="flex min-h-44 flex-col justify-between rounded-2xl bg-[#145b7d] p-6 text-left text-white shadow-[0_12px_28px_rgba(20,91,125,.17)]"><span className="text-xs font-bold uppercase tracking-[.15em] text-[#c6e3ef]">Customer quotation</span><span><strong className="block text-2xl">Make a quote</strong><small className="mt-2 block text-sm text-[#d8ebf3]">Choose products and calculate a price</small></span><span className="self-end text-2xl">→</span></button>
         <button type="button" onClick={() => { setTab("products"); setProductMode("choose"); window.scrollTo(0, 0); }} className="flex min-h-44 flex-col justify-between rounded-2xl border-2 border-[#a9cadb] bg-white p-6 text-left text-[#174d6a] shadow-[0_6px_24px_rgba(29,57,76,.05)]"><span className="text-xs font-bold uppercase tracking-[.15em] text-[#688fa3]">Price list</span><span><strong className="block text-2xl">Add a product</strong><small className="mt-2 block text-sm text-[#6e8592]">Upload a file or enter one manually</small></span><span className="self-end text-2xl">→</span></button>
@@ -189,13 +214,14 @@ export default function Home() {
             <div className="border-b border-[#edf1f4] bg-[#f9fbfc] px-5 py-5 sm:px-6"><p className="text-[11px] font-bold uppercase tracking-[.12em] text-[#8294a0]">Prepared for</p><p className="mt-2 font-bold">{customer.trim() || "Customer name not added"}</p>{contact.trim() && <p className="mt-1 text-xs text-[#708593]">{contact}</p>}</div>
             <div className="px-5 py-5 sm:px-6"><div className="flex justify-between"><h3 className="font-bold">Materials</h3><span className="text-xs text-[#8194a0]">{items.length} {items.length === 1 ? "item" : "items"}</span></div>{items.length ? <div className="mt-1">{items.map((item) => <div key={item.id} className="flex justify-between gap-3 border-b border-[#edf1f4] py-3 text-sm last:border-0"><span className="min-w-0"><strong className="block">{item.product.name}</strong><small className="mt-1 block text-[#8294a0]">{item.product.size} · {item.quantity} × {money(item.product.priceKobo)}</small></span><strong className="shrink-0 tabular-nums">{money(item.product.priceKobo * item.quantity)}</strong></div>)}</div> : <p className="mt-5 rounded-xl bg-[#f7f9fa] px-4 py-6 text-center text-sm text-[#8395a0]">Add a material to start your quote.</p>}</div>
             <div className="border-t border-[#edf1f4] px-5 py-5 sm:px-6"><div className="flex justify-between gap-3 text-sm text-[#596f7d]"><span>Materials subtotal</span><span className="tabular-nums">{money(materialsTotal)}</span></div>{charges.map((charge) => <div key={charge.id} className="mt-3 flex justify-between gap-3 text-sm text-[#596f7d]"><span>{charge.label}</span><span className="tabular-nums">{money(charge.amountKobo)}</span></div>)}<div className="mt-5 flex items-baseline justify-between gap-3 border-t border-[#dce5eb] pt-5"><strong>Grand total</strong><strong className="text-2xl tabular-nums tracking-tight text-[#176b97]">{money(total)}</strong></div><p className="mt-2 text-xs text-[#8294a0]">No discount or VAT applied.</p></div>
-            <div className="border-t border-[#edf1f4] bg-[#f9fbfc] px-5 py-5 sm:px-6"><button type="button" onClick={saveQuote} disabled={!customer.trim() || items.length === 0} className="min-h-13 w-full rounded-xl bg-[#176b97] text-sm font-bold text-white disabled:bg-[#a9bdc9]">Save to History</button><a href="/sample-quotation-letterhead.pdf" target="_blank" rel="noopener noreferrer" className="mt-3 flex min-h-11 items-center justify-center rounded-xl border border-[#b9d4e3] text-sm font-bold text-[#176b97]">View sample PDF layout</a><p className="mt-3 text-center text-xs text-[#8294a0]">Sample layout only. Live PDF sharing will use the final letterhead.</p></div>
+            <div className="border-t border-[#edf1f4] bg-[#f9fbfc] px-5 py-5 sm:px-6"><button type="button" onClick={generatePdf} disabled={!customer.trim() || items.length === 0} className="min-h-13 w-full rounded-xl bg-[#176b97] text-sm font-bold text-white disabled:bg-[#a9bdc9]">Generate PDF</button><button type="button" onClick={() => { if (window.confirm("Clear every field in this draft?")) clearQuote(); }} className="mt-2 min-h-11 w-full text-sm font-semibold text-[#a04444]">Clear this quote</button><p className="mt-2 text-center text-xs text-[#8294a0]">The PDF uses the sample letterhead. Generation saves to History and starts a blank quote.</p></div>
           </div><p className="mt-4 text-center text-xs text-[#8a9ba5]">Draft saves on this device. Product prices are examples.</p>
         </section>
       </div>
       {tab === "history" && <section className="mx-auto max-w-3xl">
         <label className={label}>Find a quotation<input className={field} value={historySearch} onChange={(e) => setHistorySearch(e.target.value)} placeholder="Search by customer name" /></label>
-        <div className="mt-5 space-y-3">{history.filter((quote) => quote.customer.toLowerCase().includes(historySearch.toLowerCase())).map((quote) => <article key={quote.id} className={card}><div className="flex items-start justify-between gap-3"><div><h2 className="font-bold">{quote.customer}</h2><p className="mt-1 text-xs text-[#8294a0]">{new Date(quote.savedAt).toLocaleDateString("en-NG")} · {quote.items.length} items</p></div><strong className="text-sm tabular-nums text-[#176b97]">{money(quote.items.reduce((sum, item) => sum + item.product.priceKobo * item.quantity, 0) + quote.charges.reduce((sum, charge) => sum + charge.amountKobo, 0))}</strong></div><button type="button" onClick={() => copyQuote(quote)} className="mt-5 min-h-11 rounded-xl border border-[#b9d4e3] px-4 text-sm font-bold text-[#176b97]">Copy to a new quote</button></article>)}{history.length === 0 && <p className={`${card} text-center text-sm text-[#8294a0]`}>Saved quotations will appear here.</p>}</div>
+        {history.length > 0 && <button type="button" onClick={() => { if (window.confirm("Clear all saved quotations from this device?")) setHistory([]); }} className="mt-4 min-h-11 text-sm font-semibold text-[#a04444]">Clear all history</button>}
+        <div className="mt-5 space-y-3">{history.filter((quote) => quote.customer.toLowerCase().includes(historySearch.toLowerCase())).map((quote) => <article key={quote.id} className={card}><div className="flex items-start justify-between gap-3"><div><h2 className="font-bold">{quote.customer}</h2><p className="mt-1 text-xs text-[#8294a0]">{new Date(quote.savedAt).toLocaleDateString("en-NG")} · {quote.items.length} items</p></div><strong className="text-sm tabular-nums text-[#176b97]">{money(quote.items.reduce((sum, item) => sum + item.product.priceKobo * item.quantity, 0) + quote.charges.reduce((sum, charge) => sum + charge.amountKobo, 0))}</strong></div><div className="mt-4 flex flex-wrap gap-2"><button type="button" onClick={() => downloadSavedPdf(quote)} className="min-h-11 rounded-xl bg-[#176b97] px-4 text-sm font-bold text-white">Download PDF</button><button type="button" onClick={() => copyQuote(quote)} className="min-h-11 rounded-xl border border-[#b9d4e3] px-4 text-sm font-bold text-[#176b97]">Copy to new quote</button><button type="button" onClick={() => { if (window.confirm(`Clear the saved quote for ${quote.customer}?`)) setHistory((current) => current.filter((entry) => entry.id !== quote.id)); }} className="min-h-11 px-3 text-sm font-semibold text-[#a04444]">Clear</button></div></article>)}{history.length === 0 && <p className={`${card} text-center text-sm text-[#8294a0]`}>Saved quotations will appear here.</p>}</div>
       </section>}
       {tab === "products" && <section className="mx-auto max-w-3xl">
         {productMode === "choose" && <div className="grid gap-4 sm:grid-cols-2"><button type="button" onClick={() => setProductMode("upload")} className="min-h-36 rounded-2xl border-2 border-[#b8d3e0] bg-white p-6 text-left"><strong className="block text-xl">Upload price list</strong><span className="mt-2 block text-sm text-[#718594]">Select an Excel file and review it</span></button><button type="button" onClick={() => setProductMode("manual")} className="min-h-36 rounded-2xl bg-[#145b7d] p-6 text-left text-white"><strong className="block text-xl">Add manually</strong><span className="mt-2 block text-sm text-[#d8ebf3]">Enter a product and its price</span></button></div>}
