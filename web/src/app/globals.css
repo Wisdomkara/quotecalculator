@@ -3,7 +3,8 @@
 @import "@fontsource/dm-sans/500.css";
 @import "@fontsource/dm-sans/700.css";
 
-body { margin: 0; font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; }
+body { margin: 0; font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; background: radial-gradient(circle at 90% 8%, #dceef5 0, transparent 30%), radial-gradient(circle at 4% 52%, #e9f2ee 0, transparent 34%), #f5f7f8; }
+.glass-panel { background: rgba(247, 251, 253, .88); border: 1px solid rgba(255, 255, 255, .85); box-shadow: 0 22px 60px rgba(17, 58, 81, .16); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
 :focus-visible { outline: 3px solid #82b5e8; outline-offset: 2px; }
