@@ -2,27 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { makeQuotePdf } from "@/lib/quote-pdf";
+import ProductWizard, { WizardAnswers } from "./product-wizard";
+import workbookProducts from "@/data/price-list.json";
+import { groups, identity, productId, Product } from "@/lib/product";
 
-type Product = { id: string; category: string; name: string; type: string; company: string; size: string; priceKobo: number };
 type Item = { id: string; product: Product; quantity: number };
 type Charge = { id: string; label: string; amountKobo: number };
 type SavedQuote = { id: string; customer: string; contact: string; items: Item[]; charges: Charge[]; savedAt: string };
 
-const demoProducts: Product[] = [
-  { id: "1", category: "Pipes", name: "PVC pipe", type: "PVC", company: "Unspecified", size: "4 in", priceKobo: 800000 },
-  { id: "2", category: "Pipes", name: "PVC pipe", type: "PVC", company: "Unspecified", size: "2 in", priceKobo: 400000 },
-  { id: "3", category: "Pipes", name: "Pressure pipe", type: "Pressure", company: "Unspecified", size: "½ in", priceKobo: 400000 },
-  { id: "4", category: "Pipes", name: "PPR pipe", type: "PPR", company: "Unspecified", size: "1¼ in", priceKobo: 1500000 },
-  { id: "5", category: "Pipes", name: "UPVC pipe over length", type: "UPVC", company: "Topchoice Niger", size: "4 in", priceKobo: 2400000 },
-  { id: "6", category: "Fittings", name: "PVC bend", type: "PVC bend", company: "Unspecified", size: "4 in", priceKobo: 120000 },
-  { id: "7", category: "Fittings", name: "PVC bend", type: "PVC bend", company: "Unspecified", size: "2 in", priceKobo: 70000 },
-  { id: "8", category: "Fittings", name: "PPR elbow", type: "PPR elbow", company: "Unspecified", size: "1¼ in", priceKobo: 160000 },
-  { id: "9", category: "Fittings", name: "Pressure elbow", type: "Pressure elbow", company: "Unspecified", size: "½ in", priceKobo: 10000 },
-  { id: "10", category: "General", name: "Thread tape", type: "Thread tape", company: "Unspecified", size: "Standard", priceKobo: 60000 },
-  { id: "11", category: "General", name: "Water closet", type: "Water closet", company: "Unspecified", size: "Standard", priceKobo: 7000000 },
-  { id: "12", category: "General", name: "Pan connector", type: "Pan connector", company: "Unspecified", size: "Standard", priceKobo: 500000 },
-];
-const categories = ["Pipes", "Fittings", "General"];
+const categories = [...groups];
 const generalNames = [
   "Cement glue", "Nails", "Water closet", "Wood", "PVC board", "Electrical pipes",
   "Electrical wire", "Water treatment plant", "Water filters", "Filtration module",
@@ -33,12 +21,12 @@ const generalNames = [
 ];
 function completeCatalog(source: Product[]): Product[] {
   const migrated = source.map((product) => product.category === "Supplies" || product.category === "Installation"
-    ? { ...product, category: "General", type: product.name }
+    ? { ...product, category: "General", section: "", type: product.name, company: "Standard" }
     : product);
   const existing = new Set(migrated.filter((product) => product.category === "General").map((product) => product.name.toLowerCase()));
   return [...migrated, ...generalNames.filter((name) => !existing.has(name.toLowerCase())).map((name) => ({
     id: `general-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
-    category: "General", name, type: name, company: "Unspecified", size: "Standard", priceKobo: 0,
+    category: "General", section: "", name, type: name, company: "Standard", size: "Standard", priceKobo: 0,
   }))];
 }
 const money = (kobo: number) => new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN" }).format(kobo / 100);
@@ -55,23 +43,24 @@ const card = "glass-panel rounded-2xl p-5 sm:p-6";
 
 export default function Home() {
   const [tab, setTab] = useState<"home" | "quote" | "history" | "products">("home");
-  const [productMode, setProductMode] = useState<"category" | "choose" | "manual" | "upload">("category");
-  const [afterCategory, setAfterCategory] = useState<"choose" | "manual" | "upload">("choose");
-  const [productCategory, setProductCategory] = useState("Pipes");
+  const [productMode, setProductMode] = useState<"category" | "choose" | "wizard" | "upload">("category");
+  const [productCategory, setProductCategory] = useState("PPR");
+  const [productSearch, setProductSearch] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [catalog, setCatalog] = useState<Product[]>(() => completeCatalog(demoProducts));
+  const [catalog, setCatalog] = useState<Product[]>(() => completeCatalog(workbookProducts as Product[]));
   const [recentIds, setRecentIds] = useState<string[]>([]);
   const [history, setHistory] = useState<SavedQuote[]>([]);
   const [historySearch, setHistorySearch] = useState("");
   const [editingId, setEditingId] = useState("");
   const [priceDraft, setPriceDraft] = useState("");
   const [uploadFileName, setUploadFileName] = useState("");
-  const [newProduct, setNewProduct] = useState({ category: "Pipes", name: "", type: "", company: "Unspecified", size: "", price: "" });
   const [ready, setReady] = useState(false);
-  const [category, setCategory] = useState("Pipes");
+  const [category, setCategory] = useState("PPR");
+  const [section, setSection] = useState("");
   const [type, setType] = useState("");
   const [company, setCompany] = useState("");
   const [size, setSize] = useState("");
+  const [productName, setProductName] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [items, setItems] = useState<Item[]>([]);
   const [charges, setCharges] = useState<Charge[]>([]);
@@ -87,7 +76,20 @@ export default function Home() {
         const stored = localStorage.getItem("quotation-maker-preview-v1");
         if (stored) {
           const data = JSON.parse(stored);
-          if (Array.isArray(data.catalog)) setCatalog(data.catalogVersion === 2 ? data.catalog : completeCatalog(data.catalog));
+          if (Array.isArray(data.catalog)) {
+            if (data.catalogVersion === 3) setCatalog(data.catalog);
+            else {
+              const legacy = (data.catalog as Product[]).filter((product) =>
+                (!/^\d+$/.test(product.id) && !product.id.startsWith("general-")) ||
+                (product.category === "General" && product.priceKobo > 0 && !/^\d+$/.test(product.id)));
+              const migrated = legacy.map((product) => product.category === "Pipes" || product.category === "Fittings"
+                ? { ...product, category: /PVC/i.test(product.type) ? "PVC" : "PPR", section: product.category }
+                : product);
+              const map = new Map(completeCatalog(workbookProducts as Product[]).map((product) => [identity(product) + "|" + product.company, product]));
+              for (const product of migrated) map.set(identity(product) + "|" + product.company, product);
+              setCatalog([...map.values()]);
+            }
+          }
           if (Array.isArray(data.recentIds)) setRecentIds(data.recentIds);
           if (Array.isArray(data.history)) setHistory(data.history);
           if (data.draft) {
@@ -106,7 +108,7 @@ export default function Home() {
     if (!ready) return;
     try {
       localStorage.setItem("quotation-maker-preview-v1", JSON.stringify({
-        catalogVersion: 2, catalog, recentIds, history, draft: { customer, contact, items, charges },
+        catalogVersion: 3, catalog, recentIds, history, draft: { customer, contact, items, charges },
       }));
     } catch { window.setTimeout(() => setNotice("Device storage is full; this draft was not saved."), 0); }
   }, [ready, catalog, recentIds, history, customer, contact, items, charges]);
@@ -123,20 +125,22 @@ export default function Home() {
   }, [sidebarOpen]);
 
   const categoryProducts = catalog.filter((p) => p.category === category);
-  const typeProducts = categoryProducts.filter((p) => !type || p.type === type);
-  const companyProducts = typeProducts.filter((p) => !company || p.company === company);
-  const selected = type && company && size ? companyProducts.find((p) => p.size === size) : undefined;
+  const sectionProducts = categoryProducts.filter((p) => !section || p.section === section);
+  const typeProducts = sectionProducts.filter((p) => !type || p.type === type);
+  const sizeProducts = typeProducts.filter((p) => !size || p.size === size);
+  const nameProducts = sizeProducts.filter((p) => !productName || p.name === productName);
+  const selected = productName && size ? nameProducts.find((p) => p.company === company) : undefined;
   const materialsTotal = items.reduce((sum, item) => sum + item.product.priceKobo * item.quantity, 0);
   const total = materialsTotal + charges.reduce((sum, charge) => sum + charge.amountKobo, 0);
   function changeCategory(next: string) {
-    setCategory(next); setType(""); setCompany(""); setSize("");
+    setCategory(next); setSection(""); setType(""); setCompany(""); setSize(""); setProductName("");
   }
   function addItem() {
     if (!selected || selected.priceKobo <= 0 || !Number.isSafeInteger(quantity) || quantity < 1) return;
     setItems((current) => [...current, { id: crypto.randomUUID(), product: selected, quantity }]);
     setRecentIds((current) => [selected.id, ...current.filter((id) => id !== selected.id)].slice(0, 5));
     setNotice(`${selected.name} added`);
-    setType(""); setCompany(""); setSize(""); setQuantity(1);
+    setSection(""); setType(""); setCompany(""); setSize(""); setProductName(""); setQuantity(1);
   }
   function updateQuantity(id: string, next: number) {
     if (!Number.isSafeInteger(next) || next < 1) return;
@@ -150,7 +154,7 @@ export default function Home() {
   }
   function clearQuote() {
     setCustomer(""); setContact(""); setItems([]); setCharges([]);
-    setCategory("Pipes"); setType(""); setCompany(""); setSize(""); setQuantity(1);
+    setCategory("PPR"); setSection(""); setType(""); setCompany(""); setSize(""); setProductName(""); setQuantity(1);
     setChargeLabel("Labour"); setChargeAmount("");
   }
   function downloadPdf(bytes: Uint8Array, name: string) {
@@ -189,25 +193,44 @@ export default function Home() {
     setCatalog((current) => current.map((product) => product.id === id ? { ...product, priceKobo } : product));
     setEditingId(""); setNotice("Price updated");
   }
-  function addProduct() {
-    const priceKobo = parseNaira(newProduct.price);
-    if (!newProduct.name.trim() || !newProduct.type.trim() || !newProduct.company.trim() || !newProduct.size.trim() || priceKobo === null || priceKobo <= 0) return;
-    setCatalog((current) => [...current, { id: crypto.randomUUID(), category: productCategory, name: newProduct.name.trim(), type: newProduct.type.trim(), company: newProduct.company.trim(), size: newProduct.size.trim(), priceKobo }]);
-    setNewProduct({ category: productCategory, name: "", type: "", company: "Unspecified", size: "", price: "" });
-    setNotice("Product added");
+  function saveWizard(answers: WizardAnswers, prices: Record<string, number>) {
+    const base = {
+      category: answers.group,
+      section: answers.group === "General" ? "" : answers.section,
+      type: answers.group === "General" ? answers.name : answers.group === "PVC" ? "PVC" : answers.type,
+      size: answers.size,
+      name: answers.group === "General" ? answers.name : answers.section === "Pipes" ? (answers.group === "PVC" ? "PVC Pipe" : "Pipe") : answers.name,
+    };
+    setCatalog((current) => [
+      ...current.filter((product) => identity(product) !== identity(base)),
+      ...Object.entries(prices).map(([company, priceKobo]) => ({
+        ...base, id: productId(), company, priceKobo, status: "Owner entered", note: "",
+      })),
+    ]);
+    setProductCategory(answers.group);
+    setProductMode("choose");
+    setNotice("Product saved to the price list");
   }
   const recent = recentIds.map((id) => catalog.find((p) => p.id === id)).filter((p): p is Product => Boolean(p));
+  const productsInGroup = catalog.filter((product) => product.category === productCategory);
+  const productRows = [...productsInGroup.reduce((map, product) => {
+    const key = identity(product);
+    map.set(key, [...(map.get(key) || []), product]);
+    return map;
+  }, new Map<string, Product[]>()).entries()]
+    .filter(([, variants]) => [variants[0].name, variants[0].size, variants[0].type].some((value) => value.toLowerCase().includes(productSearch.toLowerCase())))
+    .sort((a, b) => a[1][0].name.localeCompare(b[1][0].name, undefined, { numeric: true }));
   function sidebarContent(close: () => void) {
     return <>
       <nav className="grid gap-2" aria-label="Sidebar navigation">
         <button type="button" onClick={() => { setTab("home"); close(); }} className="min-h-12 rounded-xl px-4 text-left text-sm font-bold hover:bg-white/70">New quote</button>
         <button type="button" onClick={() => { setTab("history"); close(); }} className="min-h-12 rounded-xl px-4 text-left text-sm font-bold hover:bg-white/70">History</button>
-        <button type="button" onClick={() => { setTab("products"); setAfterCategory("choose"); setProductMode("category"); close(); }} className="min-h-12 rounded-xl px-4 text-left text-sm font-bold hover:bg-white/70">Products</button>
+        <button type="button" onClick={() => { setTab("products"); setProductMode("category"); close(); }} className="min-h-12 rounded-xl px-4 text-left text-sm font-bold hover:bg-white/70">Products</button>
       </nav>
       <p className="mb-3 mt-8 px-4 text-[11px] font-bold uppercase tracking-[.16em] text-[#607f92]">Product categories</p>
       <div className="grid gap-2">{categories.map((value) => <button key={value} type="button" onClick={() => { setProductCategory(value); setTab("products"); setProductMode("choose"); close(); }} className="min-h-12 rounded-xl border border-white/70 bg-white/45 px-4 text-left text-sm font-semibold hover:bg-white/80">{value}</button>)}</div>
       <p className="mb-3 mt-8 px-4 text-[11px] font-bold uppercase tracking-[.16em] text-[#607f92]">Add products</p>
-      <div className="grid gap-2"><button type="button" onClick={() => { setTab("products"); setAfterCategory("manual"); setProductMode("category"); close(); }} className="min-h-12 rounded-xl px-4 text-left text-sm font-semibold hover:bg-white/70">Add manually</button><button type="button" onClick={() => { setTab("products"); setAfterCategory("upload"); setProductMode("category"); close(); }} className="min-h-12 rounded-xl px-4 text-left text-sm font-semibold hover:bg-white/70">Upload price list</button></div>
+      <div className="grid gap-2"><button type="button" onClick={() => { setTab("products"); setProductMode("wizard"); close(); }} className="min-h-12 rounded-xl px-4 text-left text-sm font-semibold hover:bg-white/70">Add New Product</button><button type="button" onClick={() => { setTab("products"); setProductMode("upload"); close(); }} className="min-h-12 rounded-xl px-4 text-left text-sm font-semibold hover:bg-white/70">Upload price list</button></div>
     </>;
   }
 
@@ -224,20 +247,23 @@ export default function Home() {
       <div className="mb-7 lg:mb-9">{tab !== "home" && <p className="mb-2 text-[11px] font-bold uppercase tracking-[.18em] text-[#27759a]">{tab === "quote" ? "New quotation" : tab}</p>}<h1 className="text-[29px] font-bold leading-[1.13] tracking-tight sm:text-4xl">{tab === "home" ? "What would you like to do?" : tab === "quote" ? "Make a quote" : tab === "history" ? "Quotation history" : "Product catalogue"}</h1>{tab !== "home" && <p className="mt-3 max-w-lg text-sm leading-relaxed text-[#677d8c]">{tab === "quote" ? "Choose each product in order. The total updates as you add items." : tab === "history" ? "Find a saved quote or copy it to make a new one." : "Update the products and prices used in quotes."}</p>}</div>
       {tab === "home" && <div className="grid gap-4 sm:grid-cols-2">
         <button type="button" onClick={() => { setTab("quote"); window.scrollTo(0, 0); }} className="flex min-h-44 flex-col justify-between rounded-2xl bg-[#145b7d] p-6 text-left text-white shadow-[0_12px_28px_rgba(20,91,125,.17)]"><span className="text-xs font-bold uppercase tracking-[.15em] text-[#c6e3ef]">Customer quotation</span><span><strong className="block text-2xl">Make a quote</strong><small className="mt-2 block text-sm text-[#d8ebf3]">Choose products and calculate a price</small></span><span className="self-end text-2xl">→</span></button>
-        <button type="button" onClick={() => { setTab("products"); setAfterCategory("choose"); setProductMode("category"); window.scrollTo(0, 0); }} className="flex min-h-44 flex-col justify-between rounded-2xl border-2 border-[#a9cadb] bg-white p-6 text-left text-[#174d6a] shadow-[0_6px_24px_rgba(29,57,76,.05)]"><span className="text-xs font-bold uppercase tracking-[.15em] text-[#688fa3]">Price list</span><span><strong className="block text-2xl">Add a product</strong><small className="mt-2 block text-sm text-[#6e8592]">Choose a category, then add products</small></span><span className="self-end text-2xl">→</span></button>
+        <button type="button" onClick={() => { setTab("products"); setProductMode("wizard"); window.scrollTo(0, 0); }} className="flex min-h-44 flex-col justify-between rounded-2xl border-2 border-[#a9cadb] bg-white p-6 text-left text-[#174d6a] shadow-[0_6px_24px_rgba(29,57,76,.05)]"><span className="text-xs font-bold uppercase tracking-[.15em] text-[#688fa3]">Price list</span><span><strong className="block text-2xl">Add New Product</strong><small className="mt-2 block text-sm text-[#6e8592]">Answer one question at a time</small></span><span className="self-end text-2xl">→</span></button>
       </div>}
       <div className={`${tab === "quote" ? "grid" : "hidden"} gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(340px,.82fr)] lg:items-start`}>
         <div className="space-y-6">
           <section aria-labelledby="items-heading">
             <div className="mb-4 flex items-end justify-between"><div><p className="mb-1 text-[11px] font-bold uppercase tracking-[.15em] text-[#27759a]">Choose products</p><h2 id="items-heading" className="text-xl font-bold">Select a product</h2></div><span className="text-xs text-[#7a8e9b]">{items.length} {items.length === 1 ? "item" : "items"}</span></div>
             <div className={card}>
-              {recent.length > 0 && <div className="mb-6"><p className={label}>Recently used</p><div className="mt-3 flex gap-2 overflow-x-auto pb-1">{recent.map((p) => <button key={p.id} type="button" onClick={() => { setCategory(p.category); setType(p.type); setCompany(p.company); setSize(p.size); }} className="min-h-11 shrink-0 rounded-full border border-[#b9d4e3] bg-[#f0f8fb] px-4 text-xs font-semibold text-[#205e7d]">{p.name} · {p.size}</button>)}</div></div>}
+              {recent.length > 0 && <div className="mb-6"><p className={label}>Recently used</p><div className="mt-3 flex gap-2 overflow-x-auto pb-1">{recent.map((p) => <button key={p.id} type="button" onClick={() => { setCategory(p.category); setSection(p.section || ""); setType(p.type); setSize(p.size); setProductName(p.name); setCompany(p.company); }} className="min-h-11 shrink-0 rounded-full border border-[#b9d4e3] bg-[#f0f8fb] px-4 text-xs font-semibold text-[#205e7d]">{p.name} · {p.size}</button>)}</div></div>}
               <p className={label}>Choose a category</p>
               <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Product category">{categories.map((value) => <button key={value} type="button" aria-pressed={category === value} onClick={() => changeCategory(value)} className={`min-h-14 rounded-xl border px-3 text-left text-sm font-semibold ${category === value ? "border-[#1c6e99] bg-[#eaf5fa] text-[#175a7e]" : "border-[#e1e8ed] text-[#617787]"}`}>{value}</button>)}</div>
               <div className="mt-6 grid gap-5 sm:grid-cols-2">
-                <label className={label}>Product type<select className={field} value={type} onChange={(e) => { setType(e.target.value); setCompany(""); setSize(""); }}><option value="">Select a type</option>{unique(categoryProducts.map((p) => p.type)).map((value) => <option key={value}>{value}</option>)}</select></label>
-                <label className={label}>Company<select className={field} value={company} disabled={!type} onChange={(e) => { setCompany(e.target.value); setSize(""); }}><option value="">Select a company</option>{unique(typeProducts.map((p) => p.company)).map((value) => <option key={value}>{value}</option>)}</select></label>
-                <label className={label}>Size<select className={field} value={size} disabled={!company} onChange={(e) => setSize(e.target.value)}><option value="">Select a size</option>{unique(companyProducts.map((p) => p.size)).map((value) => <option key={value}>{value}</option>)}</select></label>
+                {category !== "General" && <label className={label}>Pipes or fittings<select className={field} value={section} onChange={(e) => { setSection(e.target.value); setType(""); setSize(""); setProductName(""); setCompany(""); }}><option value="">Select one</option>{unique(categoryProducts.map((p) => p.section || "")).filter(Boolean).map((value) => <option key={value}>{value}</option>)}</select></label>}
+                {category === "PPR" && <label className={label}>Type<select className={field} value={type} disabled={!section} onChange={(e) => { setType(e.target.value); setSize(""); setProductName(""); setCompany(""); }}><option value="">Select a type</option>{unique(sectionProducts.map((p) => p.type)).map((value) => <option key={value}>{value}</option>)}</select></label>}
+                {category === "General" && <label className={label}>Product name<select className={field} value={productName} onChange={(e) => { setProductName(e.target.value); setType(""); setSize(""); setCompany(""); }}><option value="">Select a product</option>{unique(categoryProducts.map((p) => p.name)).sort().map((value) => <option key={value}>{value}</option>)}</select></label>}
+                <label className={label}>Size<select className={field} value={size} disabled={category === "General" ? !productName : !section || (category === "PPR" && !type)} onChange={(e) => { const next = e.target.value; setSize(next); setProductName(section === "Pipes" ? (category === "PVC" ? "PVC Pipe" : "Pipe") : category === "General" ? productName : ""); setCompany(""); }}><option value="">Select a size</option>{unique(typeProducts.filter((p) => category !== "General" || p.name === productName).map((p) => p.size)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map((value) => <option key={value}>{value}</option>)}</select></label>
+                {category !== "General" && section === "Fittings" && <label className={label}>Product name<select className={field} value={productName} disabled={!size} onChange={(e) => { setProductName(e.target.value); setCompany(""); }}><option value="">Select a product</option>{unique(sizeProducts.map((p) => p.name)).sort().map((value) => <option key={value}>{value}</option>)}</select></label>}
+                <label className={label}>Price option<select className={field} value={company} disabled={!productName || !size} onChange={(e) => setCompany(e.target.value)}><option value="">Select a price</option>{unique(nameProducts.map((p) => p.company)).filter((value) => value !== "Unpriced").map((value) => <option key={value}>{value}</option>)}</select></label>
                 <div><p className={label}>Quantity</p><div className="mt-2 flex h-13 items-center justify-between rounded-xl border border-[#dbe4ea] px-2"><button type="button" aria-label="Decrease quantity" disabled={quantity <= 1} onClick={() => setQuantity((n) => Math.max(1, n - 1))} className="grid size-10 place-items-center text-xl text-[#325b75] disabled:text-[#bcc8d0]">−</button><span className="font-bold tabular-nums">{quantity}</span><button type="button" aria-label="Increase quantity" onClick={() => setQuantity((n) => n + 1)} className="grid size-10 place-items-center text-xl text-[#325b75]">+</button></div></div>
               </div>
               <div className="mt-6 flex min-h-16 items-center justify-between gap-3 rounded-xl bg-[#f1f6f8] px-4 py-3"><div><p className="text-xs text-[#6c8290]">Selected price</p><strong className="mt-1 block text-lg tabular-nums">{selected ? selected.priceKobo > 0 ? money(selected.priceKobo * quantity) : "Price needed" : "—"}</strong></div><span className="text-right text-xs text-[#778b98]">{selected ? selected.priceKobo > 0 ? `${money(selected.priceKobo)} each` : "Set a price in Products" : "Choose type, company and size"}</span></div>
@@ -267,17 +293,18 @@ export default function Home() {
         <div className="mt-5 space-y-3">{history.filter((quote) => quote.customer.toLowerCase().includes(historySearch.toLowerCase())).map((quote) => <article key={quote.id} className={card}><div className="flex items-start justify-between gap-3"><div><h2 className="font-bold">{quote.customer}</h2><p className="mt-1 text-xs text-[#8294a0]">{new Date(quote.savedAt).toLocaleDateString("en-NG")} · {quote.items.length} items</p></div><strong className="text-sm tabular-nums text-[#176b97]">{money(quote.items.reduce((sum, item) => sum + item.product.priceKobo * item.quantity, 0) + quote.charges.reduce((sum, charge) => sum + charge.amountKobo, 0))}</strong></div><div className="mt-4 flex flex-wrap gap-2"><button type="button" onClick={() => downloadSavedPdf(quote)} className="min-h-11 rounded-xl bg-[#176b97] px-4 text-sm font-bold text-white">Download PDF</button><button type="button" onClick={() => copyQuote(quote)} className="min-h-11 rounded-xl border border-[#b9d4e3] px-4 text-sm font-bold text-[#176b97]">Copy to new quote</button><button type="button" onClick={() => { if (window.confirm(`Clear the saved quote for ${quote.customer}?`)) setHistory((current) => current.filter((entry) => entry.id !== quote.id)); }} className="min-h-11 px-3 text-sm font-semibold text-[#a04444]">Clear</button></div></article>)}{history.length === 0 && <p className={`${card} text-center text-sm text-[#8294a0]`}>Saved quotations will appear here.</p>}</div>
       </section>}
       {tab === "products" && <section className="mx-auto max-w-4xl">
+        {productMode === "wizard" && <ProductWizard catalog={catalog} onSave={saveWizard} onCancel={() => setProductMode("category")} />}
         {productMode === "category" && <>
-          <h2 className="mb-4 text-lg font-bold">{afterCategory === "manual" ? "Choose a category to add to" : afterCategory === "upload" ? "Choose a category to upload to" : "Choose a category"}</h2>
-          <div className="grid gap-3 sm:grid-cols-3">{categories.map((value) => <button key={value} type="button" onClick={() => { setProductCategory(value); setNewProduct((current) => ({ ...current, category: value })); setProductMode(afterCategory); }} className="glass-panel flex min-h-32 flex-col justify-between rounded-2xl p-5 text-left transition hover:-translate-y-0.5 hover:bg-white/90 active:scale-[.98] motion-reduce:transform-none"><strong className="text-xl">{value}</strong><span className="flex items-center justify-between text-sm text-[#607d8e]">{catalog.filter((product) => product.category === value).length} products <span aria-hidden="true">→</span></span></button>)}</div>
+          <button type="button" onClick={() => setProductMode("wizard")} className="mb-6 min-h-13 rounded-xl bg-[#176b97] px-6 text-sm font-bold text-white">+ Add New Product</button>
+          <h2 className="mb-4 text-lg font-bold">Browse the price list</h2>
+          <div className="grid gap-3 sm:grid-cols-3">{categories.map((value) => <button key={value} type="button" onClick={() => { setProductCategory(value); setProductSearch(""); setProductMode("choose"); }} className="glass-panel flex min-h-32 flex-col justify-between rounded-2xl p-5 text-left transition hover:-translate-y-0.5 hover:bg-white/90 active:scale-[.98] motion-reduce:transform-none"><strong className="text-xl">{value}</strong><span className="flex items-center justify-between text-sm text-[#607d8e]">{new Set(catalog.filter((product) => product.category === value).map(identity)).size} products <span aria-hidden="true">→</span></span></button>)}</div>
         </>}
-        {productMode !== "category" && <>
-          <button type="button" onClick={() => setProductMode("category")} className="mb-4 min-h-11 rounded-xl px-2 text-sm font-semibold text-[#176b97] hover:bg-white/70">← All categories</button>
-          <div className="mb-5 flex items-center justify-between"><div><p className="text-[11px] font-bold uppercase tracking-[.16em] text-[#668ca0]">Selected category</p><h2 className="mt-1 text-xl font-bold">{productCategory}</h2></div><span className="rounded-full bg-white/70 px-3 py-1 text-xs font-semibold text-[#59788a]">{catalog.filter((product) => product.category === productCategory).length} products</span></div>
-          {productMode === "choose" && <div className="grid gap-3 sm:grid-cols-2"><button type="button" onClick={() => setProductMode("manual")} className="min-h-28 rounded-2xl bg-[#145b7d] p-5 text-left text-white transition hover:bg-[#0f4d6b] active:scale-[.98]"><strong className="block text-lg">Add manually</strong><span className="mt-2 block text-sm text-[#d8ebf3]">Create a product in {productCategory}</span></button><button type="button" onClick={() => setProductMode("upload")} className="glass-panel min-h-28 rounded-2xl p-5 text-left transition hover:bg-white/90 active:scale-[.98]"><strong className="block text-lg">Upload price list</strong><span className="mt-2 block text-sm text-[#607d8e]">Choose an Excel file for {productCategory}</span></button></div>}
-          {productMode === "upload" && <div className={card}><button type="button" onClick={() => setProductMode("choose")} className="mb-4 min-h-10 text-sm font-semibold text-[#176b97]">← Back to options</button><h3 className="text-lg font-bold">Upload to {productCategory}</h3><p className="mt-2 text-sm text-[#607d8e]">Select an Excel file. The import preview will be connected when you provide the sample sheet.</p><label className="mt-5 block rounded-xl border-2 border-dashed border-[#b8d3e0] bg-white/55 p-5 text-sm font-semibold text-[#176b97]">Select Excel file<input type="file" accept=".xlsx,.xls" onChange={(e) => setUploadFileName(e.target.files?.[0]?.name || "")} className="mt-3 block w-full text-xs" /></label>{uploadFileName && <p className="mt-3 text-sm text-[#526d7d]">Selected: {uploadFileName}</p>}</div>}
-          {productMode === "manual" && <div className={card}><button type="button" onClick={() => setProductMode("choose")} className="mb-4 min-h-10 text-sm font-semibold text-[#176b97]">← Back to options</button><h3 className="text-lg font-bold">Add to {productCategory}</h3><div className="mt-5 grid gap-4 sm:grid-cols-2"><label className={label}>Product name<input className={field} value={newProduct.name} onChange={(e) => setNewProduct({ ...newProduct, name: e.target.value, type: productCategory === "General" ? e.target.value : newProduct.type })} placeholder="e.g. PVC pipe" /></label><label className={label}>Type<input className={field} value={newProduct.type} onChange={(e) => setNewProduct({ ...newProduct, type: e.target.value })} placeholder="e.g. PVC" /></label><label className={label}>Company<input className={field} value={newProduct.company} onChange={(e) => setNewProduct({ ...newProduct, company: e.target.value })} /></label><label className={label}>Size<input className={field} value={newProduct.size} onChange={(e) => setNewProduct({ ...newProduct, size: e.target.value })} placeholder="e.g. 4 in" /></label><label className={label}>Price (₦)<input className={field} inputMode="decimal" value={newProduct.price} onChange={(e) => setNewProduct({ ...newProduct, price: e.target.value })} placeholder="0.00" /></label></div><button type="button" onClick={addProduct} disabled={!newProduct.name.trim() || !newProduct.type.trim() || !newProduct.company.trim() || !newProduct.size.trim() || !parseNaira(newProduct.price)} className="mt-6 min-h-13 w-full rounded-xl bg-[#176b97] text-sm font-bold text-white disabled:bg-[#a9bdc9]">Save to {productCategory}</button></div>}
-          <div className="mt-8"><h3 className="mb-4 text-lg font-bold">{productCategory} products</h3><div className="grid gap-3">{catalog.filter((product) => product.category === productCategory).map((product) => <article key={product.id} className={card}><div className="flex items-start justify-between gap-3"><div className="min-w-0"><strong className="block text-sm">{product.name}</strong><p className="mt-1 text-xs text-[#708796]">{product.type} · {product.company} · {product.size}</p></div><strong className="shrink-0 text-sm tabular-nums">{product.priceKobo > 0 ? money(product.priceKobo) : "Price needed"}</strong></div>{editingId === product.id ? <div className="mt-4 flex gap-2"><label className="sr-only" htmlFor="price-edit">New price</label><input id="price-edit" className={`${field} mt-0`} inputMode="decimal" value={priceDraft} onChange={(e) => setPriceDraft(e.target.value)} /><button type="button" onClick={() => updatePrice(product.id)} className="rounded-xl bg-[#176b97] px-4 text-sm font-bold text-white">Save</button></div> : <div className="mt-3 flex gap-3"><button type="button" onClick={() => { setEditingId(product.id); setPriceDraft(product.priceKobo ? String(product.priceKobo / 100) : ""); }} className="min-h-11 text-xs font-bold text-[#176b97]">{product.priceKobo ? "Change price" : "Set price"}</button><button type="button" onClick={() => { if (window.confirm(`Remove ${product.name} from ${productCategory}?`)) setCatalog((current) => current.filter((entry) => entry.id !== product.id)); }} className="min-h-11 text-xs font-bold text-[#a04444]">Remove</button></div>}</article>)}{catalog.every((product) => product.category !== productCategory) && <p className={`${card} text-center text-sm text-[#708796]`}>This category is empty. Add its first product above.</p>}</div></div>
+        {productMode === "upload" && <div className={card}><button type="button" onClick={() => setProductMode("category")} className="mb-4 min-h-10 text-sm font-semibold text-[#176b97]">← Back to products</button><h2 className="text-xl font-bold">Upload a price list</h2><p className="mt-2 text-sm text-[#607d8e]">The supplied price workbook is already loaded as the initial catalogue. Uploading another workbook will be connected after its row mapping is reviewed.</p><label className="mt-5 block rounded-xl border-2 border-dashed border-[#b8d3e0] bg-white/55 p-5 text-sm font-semibold text-[#176b97]">Select Excel file<input type="file" accept=".xlsx,.xls" onChange={(e) => setUploadFileName(e.target.files?.[0]?.name || "")} className="mt-3 block w-full text-xs" /></label>{uploadFileName && <p className="mt-3 text-sm text-[#526d7d]">Selected: {uploadFileName}</p>}</div>}
+        {productMode === "choose" && <>
+          <button type="button" onClick={() => setProductMode("category")} className="mb-4 min-h-11 rounded-xl px-2 text-sm font-semibold text-[#176b97] hover:bg-white/70">← All groups</button>
+          <div className="mb-5 flex items-center justify-between gap-3"><h2 className="text-xl font-bold">{productCategory} products</h2><button type="button" onClick={() => setProductMode("wizard")} className="min-h-11 rounded-xl bg-[#176b97] px-4 text-sm font-bold text-white">+ Add New Product</button></div>
+          <label className={label}>Find a product<input className={field} value={productSearch} onChange={(e) => setProductSearch(e.target.value)} placeholder="Search name, type or size" /></label>
+          <div className="mt-5 grid gap-3">{productRows.map(([key, variants]) => { const first = variants[0]; return <article key={key} className={card}><div className="flex items-start justify-between gap-3"><div className="min-w-0"><strong className="block text-sm">{first.name}</strong><p className="mt-1 text-xs text-[#708796]">{first.section ? `${first.section} · ` : ""}{first.type} · {first.size}</p>{first.status === "Placeholder" && <p className="mt-2 text-xs font-semibold text-[#a05e26]">Workbook placeholder prices need updating</p>}</div><button type="button" onClick={() => { if (window.confirm(`Remove ${first.name} (${first.size}) from ${productCategory}?`)) setCatalog((current) => current.filter((product) => identity(product) !== key)); }} className="min-h-11 shrink-0 px-2 text-xs font-bold text-[#a04444]">Remove</button></div><div className="mt-3 grid gap-2">{variants.filter((product) => product.priceKobo > 0).map((product) => <div key={product.id} className="flex items-center justify-between gap-3 border-t border-[#dbe7ed] pt-2 text-sm"><span>{product.company}</span><span className="flex items-center gap-2"><strong className="tabular-nums">{money(product.priceKobo)}</strong><button type="button" onClick={() => { setEditingId(product.id); setPriceDraft(String(product.priceKobo / 100)); }} className="min-h-10 px-2 text-xs font-bold text-[#176b97]">Edit</button></span></div>)}{variants.every((product) => product.priceKobo === 0) && <span className="text-sm text-[#a05e26]">Price needed</span>}</div>{variants.some((product) => product.id === editingId) && <div className="mt-4 flex gap-2"><label className="sr-only" htmlFor="price-edit">New price</label><input id="price-edit" className={`${field} mt-0`} inputMode="decimal" value={priceDraft} onChange={(e) => setPriceDraft(e.target.value)} /><button type="button" onClick={() => updatePrice(editingId)} className="rounded-xl bg-[#176b97] px-4 text-sm font-bold text-white">Save</button></div>}</article>; })}{productRows.length === 0 && <p className={`${card} text-center text-sm text-[#708796]`}>No products found in this group.</p>}</div>
         </>}
       </section>}
       {notice && <div role="status" className="fixed bottom-24 left-1/2 z-40 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-full bg-[#143e57] px-5 py-3 text-xs font-semibold text-white shadow-lg lg:bottom-6">{notice}</div>}

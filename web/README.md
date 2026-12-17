@@ -7,4 +7,4 @@ npm install
 npm run dev
 ```
 
-The current page is a design preview with local sample data. It is not connected to a production catalog.
+The supplied price workbook is built into the initial local catalogue. Product changes and quotations are saved in this device's browser storage; shared accounts and storage are not connected yet.

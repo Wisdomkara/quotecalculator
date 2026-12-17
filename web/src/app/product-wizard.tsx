@@ -1,0 +1,128 @@
+"use client";
+
+import { useState } from "react";
+import { groups, identity, priceVariants, Product } from "@/lib/product";
+
+type Key = "group" | "section" | "type" | "size" | "name" | "existing" | "summary" | `price:${string}`;
+export type WizardAnswers = { group: string; section: string; type: string; size: string; name: string; prices: Record<string, string> };
+type Answers = WizardAnswers;
+const empty: Answers = { group: "", section: "", type: "", size: "", name: "", prices: {} };
+const unique = (values: string[]) => [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+const toKobo = (value: string) => {
+  if (!value.trim()) return null;
+  if (!/^\d+(?:\.\d{1,2})?$/.test(value.trim())) return null;
+  const amount = Math.round(Number(value) * 100);
+  return Number.isSafeInteger(amount) ? amount : null;
+};
+const money = (kobo: number) => new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN" }).format(kobo / 100);
+
+export default function ProductWizard({ catalog, onSave, onCancel }: {
+  catalog: Product[];
+  onSave: (answers: Answers, prices: Record<string, number>) => void;
+  onCancel: () => void;
+}) {
+  const [answers, setAnswers] = useState<Answers>(empty);
+  const [index, setIndex] = useState(0);
+  const [custom, setCustom] = useState("");
+  const [error, setError] = useState("");
+  const keys: Key[] = ["group"];
+  if (answers.group) {
+    if (answers.group === "General") keys.push("name", "size");
+    else {
+      keys.push("section");
+      if (answers.section) {
+        if (answers.group === "PPR") keys.push("type");
+        if (answers.group === "PVC" || answers.type) {
+          keys.push("size");
+          if (answers.section === "Fittings") keys.push("name");
+        }
+      }
+    }
+  }
+  const identityComplete = answers.group === "General" ? Boolean(answers.name && answers.size)
+    : Boolean(answers.section && answers.size && (answers.group === "PVC" || answers.type) && (answers.section === "Pipes" || answers.name));
+  const normalized = {
+    category: answers.group, section: answers.section,
+    type: answers.group === "General" ? answers.name : answers.group === "PVC" ? "PVC" : answers.type,
+    size: answers.size,
+    name: answers.group === "General" ? answers.name : answers.section === "Pipes" ? (answers.group === "PVC" ? "PVC Pipe" : "Pipe") : answers.name,
+  };
+  const existing = identityComplete ? catalog.filter((product) => identity(product) === identity(normalized)) : [];
+  const variants = identityComplete ? priceVariants(answers.group, answers.section) : [];
+  if (identityComplete) {
+    if (existing.length) keys.push("existing");
+    keys.push(...variants.map((variant): Key => `price:${variant}`), "summary");
+  }
+  const current = keys[Math.min(index, keys.length - 1)];
+  const options = current === "type" ? unique(["PPR", "Threaded", "Gumming", "Clipping", ...catalog.filter((p) => p.category === answers.group && p.section === answers.section).map((p) => p.type)])
+    : current === "size" ? unique(catalog.filter((p) => p.category === answers.group && (!answers.section || p.section === answers.section) && (!answers.type || answers.group !== "PPR" || p.type === answers.type) && (answers.group !== "General" || p.name === answers.name)).map((p) => p.size))
+      : current === "name" ? unique(catalog.filter((p) => p.category === answers.group && (!answers.section || p.section === answers.section) && (answers.group === "General" || !answers.size || p.size === answers.size) && (!answers.type || answers.group !== "PPR" || p.type === answers.type)).map((p) => p.name))
+        : [];
+  const parsedPrices = Object.fromEntries(variants.map((variant) => [variant, toKobo(answers.prices[variant] || "")]));
+  const hasPrice = Object.values(parsedPrices).some((value) => value !== null && value > 0);
+  const invalidPrice = Object.values(parsedPrices).some((value) => value === 0);
+
+  function choose(key: "group" | "section" | "type" | "size" | "name", value: string) {
+    const clean = value.trim();
+    if (!clean) return;
+    const next: Answers = { ...answers, prices: {} };
+    if (key === "group") Object.assign(next, { group: clean, section: "", type: "", size: "", name: "" });
+    if (key === "section") Object.assign(next, { section: clean, type: "", size: "", name: "" });
+    if (key === "type") Object.assign(next, { type: clean, size: "", name: "" });
+    if (key === "size") Object.assign(next, { size: clean, name: next.group === "General" ? next.name : "" });
+    if (key === "name") {
+      next.name = clean;
+      if (next.group === "General") next.size = "";
+    }
+    const complete = next.group === "General" ? Boolean(next.name && next.size)
+      : Boolean(next.section && next.size && (next.group === "PVC" || next.type) && (next.section === "Pipes" || next.name));
+    if (complete) {
+      const normalizedNext = {
+        category: next.group, section: next.section,
+        type: next.group === "General" ? next.name : next.group === "PVC" ? "PVC" : next.type,
+        size: next.size,
+        name: next.group === "General" ? next.name : next.section === "Pipes" ? (next.group === "PVC" ? "PVC Pipe" : "Pipe") : next.name,
+      };
+      for (const product of catalog.filter((entry) => identity(entry) === identity(normalizedNext))) {
+        if (product.priceKobo > 0) next.prices[product.company] = String(product.priceKobo / 100);
+      }
+    }
+    setAnswers(next); setCustom(""); setError(""); setIndex(index + 1);
+  }
+  function back() { setIndex(Math.max(0, index - 1)); setError(""); setCustom(""); }
+  function nextPrice(variant: string) {
+    const raw = answers.prices[variant] || "";
+    if (raw && (toKobo(raw) === null || toKobo(raw) === 0)) { setError("Enter a positive amount or leave this price blank."); return; }
+    setError(""); setIndex(index + 1);
+  }
+  function changePrice(variant: string, value: string) {
+    const position = variants.indexOf(variant);
+    setAnswers((previous) => ({
+      ...previous,
+      prices: {
+        ...Object.fromEntries(variants.slice(0, position).map((name) => [name, previous.prices[name] || ""])),
+        [variant]: value,
+      },
+    }));
+    setError("");
+  }
+  const question = current === "group" ? "Which group?"
+    : current === "section" ? "Pipes or fittings?"
+      : current === "type" ? "Which PPR type?"
+        : current === "size" ? "What size?"
+          : current === "name" ? "What product name?"
+            : current.startsWith("price:") ? `Price for ${current.slice(6)}?`
+              : current === "existing" ? "This product already exists" : "Review new product";
+
+  return <div className="glass-panel rounded-2xl p-5 sm:p-7">
+    <div className="mb-6 flex items-center justify-between gap-3"><div><p className="text-[11px] font-bold uppercase tracking-[.16em] text-[#59829a]">Add New Product · {Math.min(index + 1, keys.length)} of {keys.length}</p><h3 className="mt-2 text-xl font-bold">{question}</h3></div><button type="button" onClick={onCancel} className="min-h-11 px-3 text-sm font-semibold text-[#6b8290]">Close</button></div>
+    {current === "group" && <div className="grid gap-3 sm:grid-cols-3">{groups.map((group) => <button key={group} type="button" onClick={() => choose("group", group)} className="min-h-16 rounded-xl border border-[#b9d5e2] bg-white/75 px-5 text-left font-bold hover:bg-[#eaf5fa]">{group}</button>)}</div>}
+    {current === "section" && <div className="grid gap-3 sm:grid-cols-2">{["Pipes", "Fittings"].map((section) => <button key={section} type="button" onClick={() => choose("section", section)} className="min-h-16 rounded-xl border border-[#b9d5e2] bg-white/75 px-5 text-left font-bold hover:bg-[#eaf5fa]">{section}</button>)}</div>}
+    {(current === "type" || current === "size" || current === "name") && <div><div className="mb-4 flex max-h-52 flex-wrap gap-2 overflow-y-auto">{options.map((option) => <button key={option} type="button" onClick={() => choose(current, option)} className="min-h-11 rounded-full border border-[#c5dce7] bg-white/75 px-4 text-sm font-semibold hover:bg-[#eaf5fa]">{option}</button>)}</div><label className="block text-sm font-semibold text-[#385266]">Or type a new {current}<input autoFocus value={custom} onChange={(event) => setCustom(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") choose(current, custom); }} className="mt-2 h-13 w-full rounded-xl border border-[#c5dce7] bg-white px-4 text-base outline-none focus:border-[#2378a2]" /></label><button type="button" disabled={!custom.trim()} onClick={() => choose(current, custom)} className="mt-3 min-h-12 rounded-xl bg-[#176b97] px-5 text-sm font-bold text-white disabled:bg-[#a9bdc9]">Use this {current}</button></div>}
+    {current === "existing" && <div><p className="text-sm text-[#607d8e]">Choose Update to change its prices. The existing product will be replaced, not duplicated.</p><div className="mt-4 grid gap-2">{variants.map((variant) => <div key={variant} className="flex justify-between rounded-xl bg-white/70 px-4 py-3 text-sm"><span>{variant}</span><strong>{existing.find((p) => p.company === variant && p.priceKobo > 0) ? money(existing.find((p) => p.company === variant)!.priceKobo) : "Not sold"}</strong></div>)}</div><div className="mt-5 flex gap-3"><button type="button" onClick={() => setIndex(index + 1)} className="min-h-12 rounded-xl bg-[#176b97] px-5 text-sm font-bold text-white">Update prices</button><button type="button" onClick={onCancel} className="min-h-12 px-4 text-sm font-semibold text-[#607d8e]">Cancel</button></div></div>}
+    {current.startsWith("price:") && <div><p className="mb-4 text-sm text-[#607d8e]">Leave blank if you do not sell this variant.</p><label className="block text-sm font-semibold text-[#385266]">Amount (₦)<input autoFocus inputMode="decimal" value={answers.prices[current.slice(6)] || ""} onChange={(event) => changePrice(current.slice(6), event.target.value)} className="mt-2 h-13 w-full rounded-xl border border-[#c5dce7] bg-white px-4 text-base outline-none focus:border-[#2378a2]" placeholder="Leave blank if not sold" /></label><button type="button" onClick={() => nextPrice(current.slice(6))} className="mt-4 min-h-12 rounded-xl bg-[#176b97] px-5 text-sm font-bold text-white">Next</button></div>}
+    {current === "summary" && <div><dl className="grid gap-2 text-sm">{[["Group", answers.group], ...(answers.group === "General" ? [] : [["Section", answers.section]]), ...(answers.group === "PPR" ? [["Type", answers.type]] : []), ["Size", answers.size], ["Product", normalized.name]].map(([term, value]) => <div key={term} className="flex justify-between gap-4 border-b border-[#dbe7ed] py-2"><dt className="text-[#607d8e]">{term}</dt><dd className="text-right font-semibold">{value}</dd></div>)}{variants.map((variant) => <div key={variant} className="flex justify-between gap-4 border-b border-[#dbe7ed] py-2"><dt className="text-[#607d8e]">{variant}</dt><dd className="font-semibold">{parsedPrices[variant] ? money(parsedPrices[variant]!) : "Not sold"}</dd></div>)}</dl>{!hasPrice && <p className="mt-4 text-sm font-semibold text-[#a04444]">Enter at least one price before saving.</p>}{invalidPrice && <p className="mt-2 text-sm font-semibold text-[#a04444]">Prices must be greater than zero.</p>}<div className="mt-5 flex gap-3"><button type="button" disabled={!hasPrice || invalidPrice} onClick={() => onSave(answers, Object.fromEntries(Object.entries(parsedPrices).filter(([, value]) => value !== null && value > 0)) as Record<string, number>)} className="min-h-12 rounded-xl bg-[#176b97] px-6 text-sm font-bold text-white disabled:bg-[#a9bdc9]">Save</button><button type="button" onClick={() => setIndex(0)} className="min-h-12 rounded-xl border border-[#b9d5e2] px-5 text-sm font-bold text-[#176b97]">Edit</button></div></div>}
+    {index > 0 && <button type="button" onClick={back} className="mt-6 min-h-11 px-2 text-sm font-semibold text-[#176b97]">← Back</button>}
+    {error && <p role="alert" className="mt-3 text-sm font-semibold text-[#a04444]">{error}</p>}
+  </div>;
+}
