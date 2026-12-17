@@ -30,9 +30,10 @@ The supplied `Plumbing_Price_List.xlsx` is imported as the initial catalogue. It
 - **Frontend connected (`web/src/lib/supabase.ts`, `web/src/lib/shared-data.ts`, `web/src/app/sign-in.tsx`, `web/src/app/page.tsx`):**
   - Sign-in screen uses Supabase email magic links (no public sign-up flow).
   - Products and saved quotations sync directly with Supabase across devices; in-progress quote drafts remain stored locally per device/user (`quotation-maker-draft-<userId>`).
+  - Direct in-app Excel upload (`web/src/lib/excel-import.ts`) parses `.xlsx`, `.xls`, and `.csv` workbooks (supporting both standard headings `Category · Section · Type · Size · Name · Company · Price · Status · Note` and multi-brand price columns), upserts directly into Supabase `public.products` with no preview step, handles missing headings gracefully for manual completion later, and provides a one-click downloadable `.xlsx` template.
   - See `supabase/README.md` for SQL commands to add/deactivate approved emails and deployment setup.
 
-`output/pdf/sample-quotation-letterhead.pdf` is a rendered example using the supplied random letterhead. Unit prices and amounts are centered in aligned columns. The same sample is linked from the quote preview. It is not a final company template.
+`output/pdf/sample-quotation-letterhead.pdf` (and `web/public/sample-quotation-letterhead.pdf`) is a rendered example using the Crystal Water Engineering Services Ltd letterhead (`web/public/letterhead-template.pdf`). Unit prices and amounts are centered in aligned columns inside the letterhead's safe area.
 
 Run it locally with:
 
@@ -61,13 +62,15 @@ Copy `web/env.example` to `web/.env.local` with your Supabase URL and publishabl
   - Expanded `approved_emails.role` constraint and app types to allow `'owner'`, `'staff'`, and `'software-developer'`, and added the initial developer email in Supabase.
   - Configured Supabase Auth URL Configuration with the Vercel URL.
   - Wired Next.js frontend to Supabase Auth and shared `products` / `quotes` tables (`npm run lint` and `npm run build` passing).
+  - Wired in-app Excel upload (`.xlsx`, `.xls`, `.csv`) directly to Supabase `public.products` with downloadable Excel template and graceful handling of missing headings.
+  - Replaced the sample letterhead with the official Crystal Water Engineering Services Ltd letterhead (`web/public/letterhead-template.pdf`), aligned the PDF layout in `web/src/lib/quote-pdf.ts`, and regenerated `sample-quotation-letterhead.pdf`.
   - Added `supabase/.temp/` to `.gitignore`.
 - **Next steps to continue later:**
   1. Ensure `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are set in Vercel Project Settings → Environment Variables and redeploy.
   2. Confirm the **Before User Created** hook (`public.restrict_signup_to_approved_emails`) is enabled in Supabase **Authentication → Hooks**.
-  3. Test end-to-end magic-link sign-in on the Vercel URL (and add `http://localhost:3000` to Redirect URLs if testing locally), verify all 428 products load, and test creating/editing a product and saving a quotation.
+  3. Test end-to-end magic-link sign-in on the Vercel URL (and add `http://localhost:3000` to Redirect URLs if testing locally), verify all 428 products load, and test Excel upload, product editing, and quotation PDF generation.
   4. Update placeholder prices in the catalogue and add real owner/staff emails to `public.approved_emails`.
-  5. When ready, supply the final company letterhead PDF + signature file and connect Excel upload import.
+  5. When ready, supply the company signature image if you want it added to the bottom of generated PDFs.
 
 ## Inputs still needed
 

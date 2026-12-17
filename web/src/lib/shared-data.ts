@@ -1,4 +1,5 @@
 import { identity, Product } from "@/lib/product";
+import { ImportedProduct, variantIdentity } from "@/lib/excel-import";
 import { supabase } from "@/lib/supabase";
 
 export type ApprovedRole = "owner" | "staff" | "software-developer";
@@ -28,7 +29,7 @@ const toProductRow = (product: Product) => ({
   id: product.id, category: product.category, section: product.section || "", type: product.type,
   size: product.size, name: product.name, company: product.company,
   price_kobo: product.priceKobo, status: product.status || "", note: product.note || "",
-  removed_at: null,
+  removed_at: null, updated_at: new Date().toISOString(),
 });
 
 export async function loadApproval(email: string) {
@@ -82,6 +83,46 @@ export async function removeProductVariants(ids: string[]) {
   const { error } = await client().from("products")
     .update({ removed_at: new Date().toISOString() }).in("id", ids);
   errorMessage(error);
+}
+
+export async function importProducts(catalog: Product[], imported: ImportedProduct[]) {
+  const existingByVariant = new Map(catalog.map((product) => [variantIdentity(product), product]));
+  const pricedGroups = new Set(
+    imported.filter((item) => item.priceKobo > 0).map((item) => identity(item)),
+  );
+
+  let added = 0;
+  let updated = 0;
+  const rows: Product[] = imported.map((item) => {
+    const existing = existingByVariant.get(variantIdentity(item));
+    if (existing) {
+      updated++;
+      return { ...item, id: existing.id };
+    }
+    added++;
+    return { ...item, id: crypto.randomUUID() };
+  });
+
+  // Upsert in batches of 100 to stay well within request size limits.
+  for (let i = 0; i < rows.length; i += 100) {
+    const batch = rows.slice(i, i + 100).map(toProductRow);
+    const { error } = await client().from("products").upsert(batch, { onConflict: "id" });
+    errorMessage(error);
+  }
+
+  // If a previously unpriced placeholder product now has real prices, soft-remove the old Unpriced row.
+  const obsoleteUnpricedIds = catalog
+    .filter((product) => product.company === "Unpriced" && product.priceKobo === 0 && pricedGroups.has(identity(product)))
+    .map((product) => product.id);
+  if (obsoleteUnpricedIds.length) {
+    const { error } = await client().from("products")
+      .update({ removed_at: new Date().toISOString() })
+      .in("id", obsoleteUnpricedIds);
+    errorMessage(error);
+  }
+
+  const shared = await loadSharedData();
+  return { added, updated, total: rows.length, products: shared.products };
 }
 
 export async function saveQuote(quote: SavedQuote) {

@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { makeQuotePdf } from "@/lib/quote-pdf";
 import ProductWizard, { WizardAnswers } from "./product-wizard";
 import { groups, identity, Product } from "@/lib/product";
-import { ApprovedRole, changeProductPrice, Charge, Item, loadApproval, loadSharedData, removeProductVariants, removeQuotes, saveProductVariants, saveQuote, SavedQuote } from "@/lib/shared-data";
+import { ApprovedRole, changeProductPrice, Charge, importProducts, Item, loadApproval, loadSharedData, removeProductVariants, removeQuotes, saveProductVariants, saveQuote, SavedQuote } from "@/lib/shared-data";
+import { downloadExcelTemplate, EXCEL_TEMPLATE_HEADERS, parseExcelProducts } from "@/lib/excel-import";
 import { supabase } from "@/lib/supabase";
 import SignIn from "./sign-in";
 
@@ -34,6 +35,7 @@ export default function Home() {
   const [editingId, setEditingId] = useState("");
   const [priceDraft, setPriceDraft] = useState("");
   const [uploadFileName, setUploadFileName] = useState("");
+  const [uploadStatus, setUploadStatus] = useState<{ kind: "idle" | "working" | "done" | "error"; message: string }>({ kind: "idle", message: "" });
   const [ready, setReady] = useState(false);
   const [authStatus, setAuthStatus] = useState<"loading" | "signed-out" | "denied" | "ready" | "error">(supabase ? "loading" : "error");
   const [authEmail, setAuthEmail] = useState("");
@@ -252,6 +254,35 @@ export default function Home() {
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not remove product."); }
     finally { setSaving(false); }
   }
+  async function handleExcelUpload(file: File | undefined) {
+    if (!file || saving) return;
+    setUploadFileName(file.name);
+    setUploadStatus({ kind: "working", message: "Reading workbook and saving to Supabase…" });
+    setSaving(true);
+    try {
+      const parsed = await parseExcelProducts(file);
+      if (parsed.products.length === 0) {
+        setUploadStatus({ kind: "error", message: "No product rows were found. Make sure the sheet has a Name (or Pipe) column and at least one row." });
+        return;
+      }
+      const result = await importProducts(catalog, parsed.products);
+      setCatalog(result.products);
+      const parts = [`Saved ${result.total} variants (${result.added} new, ${result.updated} updated) to Supabase.`];
+      if (parsed.missingHeadings.length) {
+        parts.push(`Missing headings: ${parsed.missingHeadings.join(", ")} — you can fill those in manually in Products.`);
+      }
+      if (parsed.skippedRows > 0) {
+        parts.push(`${parsed.skippedRows} empty/unnamed ${parsed.skippedRows === 1 ? "row was" : "rows were"} skipped.`);
+      }
+      const message = parts.join(" ");
+      setUploadStatus({ kind: "done", message });
+      setNotice(`Imported ${result.total} product variants`);
+    } catch (error) {
+      setUploadStatus({ kind: "error", message: error instanceof Error ? error.message : "Could not import this Excel file." });
+    } finally {
+      setSaving(false);
+    }
+  }
   async function clearSavedQuotes(ids: string[]) {
     if (saving || !ids.length) return;
     setSaving(true);
@@ -341,7 +372,7 @@ export default function Home() {
             <div className="border-b border-[#edf1f4] bg-[#f9fbfc] px-5 py-5 sm:px-6"><p className="text-[11px] font-bold uppercase tracking-[.12em] text-[#8294a0]">Prepared for</p><p className="mt-2 font-bold">{customer.trim() || "Customer name not added"}</p>{contact.trim() && <p className="mt-1 text-xs text-[#708593]">{contact}</p>}</div>
             <div className="px-5 py-5 sm:px-6"><div className="flex justify-between"><h3 className="font-bold">Materials</h3><span className="text-xs text-[#8194a0]">{items.length} {items.length === 1 ? "item" : "items"}</span></div>{items.length ? <div className="mt-1">{items.map((item) => <div key={item.id} className="flex justify-between gap-3 border-b border-[#edf1f4] py-3 text-sm last:border-0"><span className="min-w-0"><strong className="block">{item.product.name}</strong><small className="mt-1 block text-[#8294a0]">{item.product.size} · {item.quantity} × {money(item.product.priceKobo)}</small></span><strong className="shrink-0 tabular-nums">{money(item.product.priceKobo * item.quantity)}</strong></div>)}</div> : <p className="mt-5 rounded-xl bg-[#f7f9fa] px-4 py-6 text-center text-sm text-[#8395a0]">Add a material to start your quote.</p>}</div>
             <div className="border-t border-[#edf1f4] px-5 py-5 sm:px-6"><div className="flex justify-between gap-3 text-sm text-[#596f7d]"><span>Materials subtotal</span><span className="tabular-nums">{money(materialsTotal)}</span></div>{charges.map((charge) => <div key={charge.id} className="mt-3 flex justify-between gap-3 text-sm text-[#596f7d]"><span>{charge.label}</span><span className="tabular-nums">{money(charge.amountKobo)}</span></div>)}<div className="mt-5 flex items-baseline justify-between gap-3 border-t border-[#dce5eb] pt-5"><strong>Grand total</strong><strong className="text-2xl tabular-nums tracking-tight text-[#176b97]">{money(total)}</strong></div><p className="mt-2 text-xs text-[#8294a0]">No discount or VAT applied.</p></div>
-            <div className="border-t border-[#edf1f4] bg-[#f9fbfc] px-5 py-5 sm:px-6"><button type="button" onClick={generatePdf} disabled={!customer.trim() || items.length === 0 || saving} className="min-h-13 w-full rounded-xl bg-[#176b97] text-sm font-bold text-white disabled:bg-[#a9bdc9]">Generate PDF</button><button type="button" onClick={() => { if (window.confirm("Clear every field in this draft?")) clearQuote(); }} className="mt-2 min-h-11 w-full text-sm font-semibold text-[#a04444]">Clear this quote</button><p className="mt-2 text-center text-xs text-[#8294a0]">The PDF uses the sample letterhead. Generation saves to History and starts a blank quote.</p></div>
+            <div className="border-t border-[#edf1f4] bg-[#f9fbfc] px-5 py-5 sm:px-6"><button type="button" onClick={generatePdf} disabled={!customer.trim() || items.length === 0 || saving} className="min-h-13 w-full rounded-xl bg-[#176b97] text-sm font-bold text-white disabled:bg-[#a9bdc9]">Generate PDF</button><button type="button" onClick={() => { if (window.confirm("Clear every field in this draft?")) clearQuote(); }} className="mt-2 min-h-11 w-full text-sm font-semibold text-[#a04444]">Clear this quote</button><p className="mt-2 text-center text-xs text-[#8294a0]">The PDF uses the Crystal Water letterhead. Generation saves to History and starts a blank quote.</p></div>
           </div><p className="mt-4 text-center text-xs text-[#8a9ba5]">Draft saves on this device. Products and history sync when connected.</p>
         </section>
       </div>
@@ -357,7 +388,29 @@ export default function Home() {
           <h2 className="mb-4 text-lg font-bold">Browse the price list</h2>
           <div className="grid gap-3 sm:grid-cols-3">{categories.map((value) => <button key={value} type="button" onClick={() => { setProductCategory(value); setProductSearch(""); setProductMode("choose"); }} className="glass-panel flex min-h-32 flex-col justify-between rounded-2xl p-5 text-left transition hover:-translate-y-0.5 hover:bg-white/90 active:scale-[.98] motion-reduce:transform-none"><strong className="text-xl">{value}</strong><span className="flex items-center justify-between text-sm text-[#607d8e]">{new Set(catalog.filter((product) => product.category === value).map(identity)).size} products <span aria-hidden="true">→</span></span></button>)}</div>
         </>}
-        {productMode === "upload" && <div className={card}><button type="button" onClick={() => setProductMode("category")} className="mb-4 min-h-10 text-sm font-semibold text-[#176b97]">← Back to products</button><h2 className="text-xl font-bold">Upload a price list</h2><p className="mt-2 text-sm text-[#607d8e]">The supplied price workbook is already loaded as the initial catalogue. Uploading another workbook will be connected after its row mapping is reviewed.</p><label className="mt-5 block rounded-xl border-2 border-dashed border-[#b8d3e0] bg-white/55 p-5 text-sm font-semibold text-[#176b97]">Select Excel file<input type="file" accept=".xlsx,.xls" onChange={(e) => setUploadFileName(e.target.files?.[0]?.name || "")} className="mt-3 block w-full text-xs" /></label>{uploadFileName && <p className="mt-3 text-sm text-[#526d7d]">Selected: {uploadFileName}</p>}</div>}
+        {productMode === "upload" && <div className={card}>
+          <button type="button" onClick={() => setProductMode("category")} className="mb-4 min-h-10 text-sm font-semibold text-[#176b97]">← Back to products</button>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-bold">Upload a price list</h2>
+              <p className="mt-2 text-sm text-[#607d8e]">Upload an Excel file (.xlsx, .xls, or .csv) to add or update products directly in Supabase. Any missing headings will be left blank or unpriced so you can add them manually later.</p>
+            </div>
+            <button type="button" onClick={downloadExcelTemplate} className="min-h-11 rounded-xl border border-[#176b97] px-4 text-xs font-bold text-[#176b97] hover:bg-[#eaf5fa]">Download Excel template</button>
+          </div>
+          <div className="mt-4 rounded-xl bg-[#f1f6f8] px-4 py-3 text-xs text-[#47677a]">
+            <p className="font-bold text-[#193347]">Expected headings</p>
+            <p className="mt-1 leading-relaxed">{EXCEL_TEMPLATE_HEADERS.join(" · ")}</p>
+            <p className="mt-1 text-[#607d8e]">Multi-brand price columns (Formul, Sanica, China, Top Choice Nigeria Long, Top Choice Nigeria Short, Nigeria, Foreign) are also supported automatically.</p>
+          </div>
+          <label className="mt-5 block cursor-pointer rounded-xl border-2 border-dashed border-[#b8d3e0] bg-white/55 p-5 text-sm font-semibold text-[#176b97]">
+            {uploadStatus.kind === "working" ? "Uploading to Supabase…" : "Select Excel file to import"}
+            <input type="file" accept=".xlsx,.xls,.csv" disabled={saving} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; void handleExcelUpload(file); }} className="mt-3 block w-full text-xs" />
+          </label>
+          {uploadFileName && <p className="mt-3 text-xs text-[#607d8e]">File: {uploadFileName}</p>}
+          {uploadStatus.kind === "working" && <p role="status" className="mt-3 rounded-xl bg-[#eaf5fa] px-4 py-3 text-sm text-[#175a7e]">{uploadStatus.message}</p>}
+          {uploadStatus.kind === "done" && <p role="status" className="mt-3 rounded-xl bg-[#e9f5ed] px-4 py-3 text-sm text-[#286143]">{uploadStatus.message}</p>}
+          {uploadStatus.kind === "error" && <p role="alert" className="mt-3 rounded-xl bg-[#fdf0ee] px-4 py-3 text-sm text-[#a04444]">{uploadStatus.message}</p>}
+        </div>}
         {productMode === "choose" && <>
           <button type="button" onClick={() => setProductMode("category")} className="mb-4 min-h-11 rounded-xl px-2 text-sm font-semibold text-[#176b97] hover:bg-white/70">← All groups</button>
           <div className="mb-5 flex items-center justify-between gap-3"><h2 className="text-xl font-bold">{productCategory} products</h2><button type="button" onClick={() => setProductMode("wizard")} className="min-h-11 rounded-xl bg-[#176b97] px-4 text-sm font-bold text-white">+ Add New Product</button></div>
