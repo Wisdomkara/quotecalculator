@@ -3,32 +3,12 @@
 import { useEffect, useState } from "react";
 import { makeQuotePdf } from "@/lib/quote-pdf";
 import ProductWizard, { WizardAnswers } from "./product-wizard";
-import workbookProducts from "@/data/price-list.json";
-import { groups, identity, productId, Product } from "@/lib/product";
-
-type Item = { id: string; product: Product; quantity: number };
-type Charge = { id: string; label: string; amountKobo: number };
-type SavedQuote = { id: string; customer: string; contact: string; items: Item[]; charges: Charge[]; savedAt: string };
+import { groups, identity, Product } from "@/lib/product";
+import { ApprovedRole, changeProductPrice, Charge, Item, loadApproval, loadSharedData, removeProductVariants, removeQuotes, saveProductVariants, saveQuote, SavedQuote } from "@/lib/shared-data";
+import { supabase } from "@/lib/supabase";
+import SignIn from "./sign-in";
 
 const categories = [...groups];
-const generalNames = [
-  "Cement glue", "Nails", "Water closet", "Wood", "PVC board", "Electrical pipes",
-  "Electrical wire", "Water treatment plant", "Water filters", "Filtration module",
-  "Submersible water pump", "Surface pump", "Sewage pump", "Silicon", "Taps",
-  "Shower mixers", "Standing shower", "Bath tubs", "Cabinet basin", "Conduit shower",
-  "Conceal water closet", "Conceal basin tap", "Shower rose", "Shower pole",
-  "Angle valve", "Pan connector", "Flexible connector", "Thread tape",
-];
-function completeCatalog(source: Product[]): Product[] {
-  const migrated = source.map((product) => product.category === "Supplies" || product.category === "Installation"
-    ? { ...product, category: "General", section: "", type: product.name, company: "Standard" }
-    : product);
-  const existing = new Set(migrated.filter((product) => product.category === "General").map((product) => product.name.toLowerCase()));
-  return [...migrated, ...generalNames.filter((name) => !existing.has(name.toLowerCase())).map((name) => ({
-    id: `general-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
-    category: "General", section: "", name, type: name, company: "Standard", size: "Standard", priceKobo: 0,
-  }))];
-}
 const money = (kobo: number) => new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN" }).format(kobo / 100);
 const unique = (values: string[]) => [...new Set(values)];
 function parseNaira(value: string) {
@@ -47,7 +27,7 @@ export default function Home() {
   const [productCategory, setProductCategory] = useState("PPR");
   const [productSearch, setProductSearch] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [catalog, setCatalog] = useState<Product[]>(() => completeCatalog(workbookProducts as Product[]));
+  const [catalog, setCatalog] = useState<Product[]>([]);
   const [recentIds, setRecentIds] = useState<string[]>([]);
   const [history, setHistory] = useState<SavedQuote[]>([]);
   const [historySearch, setHistorySearch] = useState("");
@@ -55,6 +35,12 @@ export default function Home() {
   const [priceDraft, setPriceDraft] = useState("");
   const [uploadFileName, setUploadFileName] = useState("");
   const [ready, setReady] = useState(false);
+  const [authStatus, setAuthStatus] = useState<"loading" | "signed-out" | "denied" | "ready" | "error">(supabase ? "loading" : "error");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authRole, setAuthRole] = useState<ApprovedRole | null>(null);
+  const [authUserId, setAuthUserId] = useState("");
+  const [authError, setAuthError] = useState(supabase ? "" : "Supabase settings are missing for this deployment.");
+  const [saving, setSaving] = useState(false);
   const [category, setCategory] = useState("PPR");
   const [section, setSection] = useState("");
   const [type, setType] = useState("");
@@ -71,47 +57,82 @@ export default function Home() {
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
+    const client = supabase;
+    if (!client) return;
+    let active = true;
+    let request = 0;
+    const refresh = async () => {
+      const current = ++request;
+      try {
+        const { data: sessionData, error: sessionError } = await client.auth.getSession();
+        if (sessionError) throw sessionError;
+        const { data, error } = sessionData.session ? await client.auth.getUser() : { data: { user: null }, error: null };
+        if (error) throw error;
+        if (!active || current !== request) return;
+        if (!data.user?.email) {
+          setAuthStatus("signed-out"); setAuthEmail(""); setAuthRole(null); setAuthUserId(""); setReady(false);
+          setCatalog([]); setHistory([]); return;
+        }
+        const email = data.user.email.toLowerCase();
+        setAuthEmail(email);
+        const role = await loadApproval(email);
+        if (!active || current !== request) return;
+        if (!role) {
+          setAuthStatus("denied"); setAuthRole(null); setAuthUserId(""); setReady(false);
+          setCatalog([]); setHistory([]); return;
+        }
+        const shared = await loadSharedData();
+        if (!active || current !== request) return;
+        setCatalog(shared.products); setHistory(shared.quotes);
+        setAuthRole(role); setReady(false); setAuthUserId(data.user.id); setAuthStatus("ready");
+      } catch (error) {
+        if (!active || current !== request) return;
+        setAuthError(error instanceof Error ? error.message : "Could not connect to Supabase.");
+        setAuthStatus("error");
+      }
+    };
+    void refresh();
+    const { data: listener } = client.auth.onAuthStateChange(() => { window.setTimeout(() => void refresh(), 0); });
+    return () => { active = false; listener.subscription.unsubscribe(); };
+  }, []);
+  useEffect(() => {
+    if (!authUserId) return;
     const timer = window.setTimeout(() => {
       try {
-        const stored = localStorage.getItem("quotation-maker-preview-v1");
+        const stored = localStorage.getItem(`quotation-maker-draft-${authUserId}`);
         if (stored) {
           const data = JSON.parse(stored);
-          if (Array.isArray(data.catalog)) {
-            if (data.catalogVersion === 3) setCatalog(data.catalog);
-            else {
-              const legacy = (data.catalog as Product[]).filter((product) =>
-                (!/^\d+$/.test(product.id) && !product.id.startsWith("general-")) ||
-                (product.category === "General" && product.priceKobo > 0 && !/^\d+$/.test(product.id)));
-              const migrated = legacy.map((product) => product.category === "Pipes" || product.category === "Fittings"
-                ? { ...product, category: /PVC/i.test(product.type) ? "PVC" : "PPR", section: product.category }
-                : product);
-              const map = new Map(completeCatalog(workbookProducts as Product[]).map((product) => [identity(product) + "|" + product.company, product]));
-              for (const product of migrated) map.set(identity(product) + "|" + product.company, product);
-              setCatalog([...map.values()]);
-            }
-          }
-          if (Array.isArray(data.recentIds)) setRecentIds(data.recentIds);
-          if (Array.isArray(data.history)) setHistory(data.history);
-          if (data.draft) {
-            setCustomer(data.draft.customer || "");
-            setContact(data.draft.contact || "");
-            setItems(Array.isArray(data.draft.items) ? data.draft.items : []);
-            setCharges(Array.isArray(data.draft.charges) ? data.draft.charges : []);
-          }
+          setCustomer(data.customer || ""); setContact(data.contact || "");
+          setItems(Array.isArray(data.items) ? data.items : []);
+          setCharges(Array.isArray(data.charges) ? data.charges : []);
+          setRecentIds(Array.isArray(data.recentIds) ? data.recentIds : []);
+        } else {
+          setCustomer(""); setContact(""); setItems([]); setCharges([]); setRecentIds([]);
         }
-      } catch { /* A damaged local preview starts with demo data. */ }
+      } catch { /* A damaged local draft is ignored. */ }
       setReady(true);
     }, 0);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [authUserId]);
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || !authUserId) return;
     try {
-      localStorage.setItem("quotation-maker-preview-v1", JSON.stringify({
-        catalogVersion: 3, catalog, recentIds, history, draft: { customer, contact, items, charges },
-      }));
+      localStorage.setItem(`quotation-maker-draft-${authUserId}`, JSON.stringify({ customer, contact, items, charges, recentIds }));
     } catch { window.setTimeout(() => setNotice("Device storage is full; this draft was not saved."), 0); }
-  }, [ready, catalog, recentIds, history, customer, contact, items, charges]);
+  }, [ready, authUserId, recentIds, customer, contact, items, charges]);
+  useEffect(() => {
+    if (authStatus !== "ready") return;
+    const refresh = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const shared = await loadSharedData();
+        setCatalog(shared.products); setHistory(shared.quotes);
+      } catch { /* Keep the last loaded data until a manual retry. */ }
+    };
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => { window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
+  }, [authStatus]);
   useEffect(() => {
     if (!notice) return;
     const timer = window.setTimeout(() => setNotice(""), 3000);
@@ -165,16 +186,20 @@ export default function Home() {
     window.setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
   async function generatePdf() {
-    if (!customer.trim() || items.length === 0) return;
+    if (!customer.trim() || items.length === 0 || saving) return;
     const saved: SavedQuote = { id: crypto.randomUUID(), customer: customer.trim(), contact, items, charges, savedAt: new Date().toISOString() };
+    setSaving(true);
     try {
-      downloadPdf(await makeQuotePdf(saved), `quotation-${saved.id.slice(0, 8)}.pdf`);
+      const bytes = await makeQuotePdf(saved);
+      await saveQuote(saved);
       setHistory((current) => [saved, ...current]);
+      downloadPdf(bytes, `quotation-${saved.id.slice(0, 8)}.pdf`);
       clearQuote();
       setTab("history");
       window.scrollTo({ top: 0, behavior: "smooth" });
       setNotice("PDF downloaded and quotation saved to History");
-    } catch { setNotice("Could not generate PDF. Your draft is still here."); }
+    } catch (error) { setNotice(`Could not save this quotation: ${error instanceof Error ? error.message : "Please try again."}`); }
+    finally { setSaving(false); }
   }
   async function downloadSavedPdf(saved: SavedQuote) {
     try { downloadPdf(await makeQuotePdf(saved), `quotation-${saved.id.slice(0, 8)}.pdf`); }
@@ -187,13 +212,19 @@ export default function Home() {
     setTab("quote"); window.scrollTo({ top: 0, behavior: "smooth" });
     setNotice("Copied into a new quotation");
   }
-  function updatePrice(id: string) {
+  async function updatePrice(id: string) {
     const priceKobo = parseNaira(priceDraft);
-    if (priceKobo === null || priceKobo <= 0) return;
-    setCatalog((current) => current.map((product) => product.id === id ? { ...product, priceKobo } : product));
-    setEditingId(""); setNotice("Price updated");
+    if (priceKobo === null || priceKobo <= 0 || saving) return;
+    setSaving(true);
+    try {
+      await changeProductPrice(id, priceKobo);
+      setCatalog((current) => current.map((product) => product.id === id ? { ...product, priceKobo, status: "Owner entered" } : product));
+      setEditingId(""); setNotice("Price updated for everyone");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not update price."); }
+    finally { setSaving(false); }
   }
-  function saveWizard(answers: WizardAnswers, prices: Record<string, number>) {
+  async function saveWizard(answers: WizardAnswers, prices: Record<string, number>) {
+    if (saving) return;
     const base = {
       category: answers.group,
       section: answers.group === "General" ? "" : answers.section,
@@ -201,15 +232,35 @@ export default function Home() {
       size: answers.size,
       name: answers.group === "General" ? answers.name : answers.section === "Pipes" ? (answers.group === "PVC" ? "PVC Pipe" : "Pipe") : answers.name,
     };
-    setCatalog((current) => [
-      ...current.filter((product) => identity(product) !== identity(base)),
-      ...Object.entries(prices).map(([company, priceKobo]) => ({
-        ...base, id: productId(), company, priceKobo, status: "Owner entered", note: "",
-      })),
-    ]);
-    setProductCategory(answers.group);
-    setProductMode("choose");
-    setNotice("Product saved to the price list");
+    setSaving(true);
+    try {
+      const next = await saveProductVariants(catalog, base, prices);
+      setCatalog(next);
+      setProductCategory(answers.group);
+      setProductMode("choose");
+      setNotice("Product saved for everyone");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not save product."); }
+    finally { setSaving(false); }
+  }
+  async function removeProduct(key: string, variants: Product[]) {
+    if (saving || !window.confirm(`Remove ${variants[0].name} (${variants[0].size})?`)) return;
+    setSaving(true);
+    try {
+      await removeProductVariants(variants.map((product) => product.id));
+      setCatalog((current) => current.filter((product) => identity(product) !== key));
+      setNotice("Product removed for everyone");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not remove product."); }
+    finally { setSaving(false); }
+  }
+  async function clearSavedQuotes(ids: string[]) {
+    if (saving || !ids.length) return;
+    setSaving(true);
+    try {
+      await removeQuotes(ids);
+      setHistory((current) => current.filter((quote) => !ids.includes(quote.id)));
+      setNotice("Quotation history updated for everyone");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not remove quotation."); }
+    finally { setSaving(false); }
   }
   const recent = recentIds.map((id) => catalog.find((p) => p.id === id)).filter((p): p is Product => Boolean(p));
   const productsInGroup = catalog.filter((product) => product.category === productCategory);
@@ -234,6 +285,12 @@ export default function Home() {
     </>;
   }
 
+  if (authStatus === "loading") return <main className="grid min-h-screen place-items-center text-sm font-semibold text-[#607d8e]">Connecting to your workspace…</main>;
+  if (authStatus === "ready" && !ready) return <main className="grid min-h-screen place-items-center text-sm font-semibold text-[#607d8e]">Loading your draft…</main>;
+  if (authStatus === "signed-out") return <SignIn />;
+  if (authStatus === "denied") return <main className="grid min-h-screen place-items-center px-4 text-[#193347]"><div className={`${card} max-w-md text-center`}><h1 className="text-xl font-bold">Access not approved</h1><p className="mt-3 text-sm text-[#607d8e]">{authEmail} is not on the approved owner or staff list. Ask the owner to add this email in Supabase.</p><button type="button" onClick={() => void supabase?.auth.signOut()} className="mt-6 min-h-12 rounded-xl bg-[#176b97] px-6 text-sm font-bold text-white">Use another email</button></div></main>;
+  if (authStatus === "error") return <main className="grid min-h-screen place-items-center px-4 text-[#193347]"><div className={`${card} max-w-md text-center`}><h1 className="text-xl font-bold">Could not open the workspace</h1><p className="mt-3 break-words text-sm text-[#607d8e]">{authError}</p><button type="button" onClick={() => window.location.reload()} className="mt-6 min-h-12 rounded-xl bg-[#176b97] px-6 text-sm font-bold text-white">Try again</button></div></main>;
+
   return <div className="min-h-screen text-[#193347]">
     {sidebarOpen && <div className="lg:hidden"><button type="button" aria-label="Close menu" onClick={() => setSidebarOpen(false)} className="fixed inset-0 z-40 bg-[#102b3c]/35" /><aside role="dialog" aria-modal="true" aria-label="Product and quote menu" className="glass-panel fixed inset-y-0 left-0 z-50 w-[min(84vw,320px)] overflow-y-auto p-5"><div className="mb-7 flex items-center justify-between"><strong className="text-lg">Menu</strong><button type="button" aria-label="Close menu" onClick={() => setSidebarOpen(false)} className="grid size-11 place-items-center rounded-xl border border-[#c8dbe5] text-xl">×</button></div>{sidebarContent(() => setSidebarOpen(false))}</aside></div>}
     <aside aria-label="Desktop sidebar" className="glass-panel fixed inset-y-0 left-0 hidden w-64 overflow-y-auto p-5 lg:block"><h2 className="mb-8 px-4 text-base font-bold">Workspace</h2>{sidebarContent(() => {})}</aside>
@@ -241,6 +298,7 @@ export default function Home() {
     <header className="sticky top-0 z-30 border-b border-[#e2e9ee] bg-white/95 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
         <div className="flex items-center gap-3"><button type="button" aria-label="Open menu" aria-expanded={sidebarOpen} onClick={() => setSidebarOpen(true)} className="grid size-11 place-items-center rounded-xl border border-[#d4e2e9] text-xl hover:bg-[#eaf3f7] lg:hidden">☰</button><span className="grid size-9 place-items-center rounded-xl bg-[#143e57] text-lg font-bold text-white">Q</span><strong className="text-sm tracking-tight sm:text-base">Quotation Maker</strong></div>
+        <div className="flex items-center gap-3"><span className="hidden max-w-40 truncate text-xs text-[#607d8e] sm:block">{authRole} · {authEmail}</span><button type="button" onClick={() => void supabase?.auth.signOut()} className="min-h-10 rounded-xl border border-[#d4e2e9] px-3 text-xs font-bold text-[#47677a]">Sign out</button></div>
       </div>
     </header>
     <main className="mx-auto max-w-6xl px-4 pb-36 pt-7 sm:px-6 lg:pb-14 lg:pt-10">
@@ -283,14 +341,14 @@ export default function Home() {
             <div className="border-b border-[#edf1f4] bg-[#f9fbfc] px-5 py-5 sm:px-6"><p className="text-[11px] font-bold uppercase tracking-[.12em] text-[#8294a0]">Prepared for</p><p className="mt-2 font-bold">{customer.trim() || "Customer name not added"}</p>{contact.trim() && <p className="mt-1 text-xs text-[#708593]">{contact}</p>}</div>
             <div className="px-5 py-5 sm:px-6"><div className="flex justify-between"><h3 className="font-bold">Materials</h3><span className="text-xs text-[#8194a0]">{items.length} {items.length === 1 ? "item" : "items"}</span></div>{items.length ? <div className="mt-1">{items.map((item) => <div key={item.id} className="flex justify-between gap-3 border-b border-[#edf1f4] py-3 text-sm last:border-0"><span className="min-w-0"><strong className="block">{item.product.name}</strong><small className="mt-1 block text-[#8294a0]">{item.product.size} · {item.quantity} × {money(item.product.priceKobo)}</small></span><strong className="shrink-0 tabular-nums">{money(item.product.priceKobo * item.quantity)}</strong></div>)}</div> : <p className="mt-5 rounded-xl bg-[#f7f9fa] px-4 py-6 text-center text-sm text-[#8395a0]">Add a material to start your quote.</p>}</div>
             <div className="border-t border-[#edf1f4] px-5 py-5 sm:px-6"><div className="flex justify-between gap-3 text-sm text-[#596f7d]"><span>Materials subtotal</span><span className="tabular-nums">{money(materialsTotal)}</span></div>{charges.map((charge) => <div key={charge.id} className="mt-3 flex justify-between gap-3 text-sm text-[#596f7d]"><span>{charge.label}</span><span className="tabular-nums">{money(charge.amountKobo)}</span></div>)}<div className="mt-5 flex items-baseline justify-between gap-3 border-t border-[#dce5eb] pt-5"><strong>Grand total</strong><strong className="text-2xl tabular-nums tracking-tight text-[#176b97]">{money(total)}</strong></div><p className="mt-2 text-xs text-[#8294a0]">No discount or VAT applied.</p></div>
-            <div className="border-t border-[#edf1f4] bg-[#f9fbfc] px-5 py-5 sm:px-6"><button type="button" onClick={generatePdf} disabled={!customer.trim() || items.length === 0} className="min-h-13 w-full rounded-xl bg-[#176b97] text-sm font-bold text-white disabled:bg-[#a9bdc9]">Generate PDF</button><button type="button" onClick={() => { if (window.confirm("Clear every field in this draft?")) clearQuote(); }} className="mt-2 min-h-11 w-full text-sm font-semibold text-[#a04444]">Clear this quote</button><p className="mt-2 text-center text-xs text-[#8294a0]">The PDF uses the sample letterhead. Generation saves to History and starts a blank quote.</p></div>
-          </div><p className="mt-4 text-center text-xs text-[#8a9ba5]">Draft saves on this device. Product prices are examples.</p>
+            <div className="border-t border-[#edf1f4] bg-[#f9fbfc] px-5 py-5 sm:px-6"><button type="button" onClick={generatePdf} disabled={!customer.trim() || items.length === 0 || saving} className="min-h-13 w-full rounded-xl bg-[#176b97] text-sm font-bold text-white disabled:bg-[#a9bdc9]">Generate PDF</button><button type="button" onClick={() => { if (window.confirm("Clear every field in this draft?")) clearQuote(); }} className="mt-2 min-h-11 w-full text-sm font-semibold text-[#a04444]">Clear this quote</button><p className="mt-2 text-center text-xs text-[#8294a0]">The PDF uses the sample letterhead. Generation saves to History and starts a blank quote.</p></div>
+          </div><p className="mt-4 text-center text-xs text-[#8a9ba5]">Draft saves on this device. Products and history sync when connected.</p>
         </section>
       </div>
       {tab === "history" && <section className="mx-auto max-w-3xl">
         <label className={label}>Find a quotation<input className={field} value={historySearch} onChange={(e) => setHistorySearch(e.target.value)} placeholder="Search by customer name" /></label>
-        {history.length > 0 && <button type="button" onClick={() => { if (window.confirm("Clear all saved quotations from this device?")) setHistory([]); }} className="mt-4 min-h-11 text-sm font-semibold text-[#a04444]">Clear all history</button>}
-        <div className="mt-5 space-y-3">{history.filter((quote) => quote.customer.toLowerCase().includes(historySearch.toLowerCase())).map((quote) => <article key={quote.id} className={card}><div className="flex items-start justify-between gap-3"><div><h2 className="font-bold">{quote.customer}</h2><p className="mt-1 text-xs text-[#8294a0]">{new Date(quote.savedAt).toLocaleDateString("en-NG")} · {quote.items.length} items</p></div><strong className="text-sm tabular-nums text-[#176b97]">{money(quote.items.reduce((sum, item) => sum + item.product.priceKobo * item.quantity, 0) + quote.charges.reduce((sum, charge) => sum + charge.amountKobo, 0))}</strong></div><div className="mt-4 flex flex-wrap gap-2"><button type="button" onClick={() => downloadSavedPdf(quote)} className="min-h-11 rounded-xl bg-[#176b97] px-4 text-sm font-bold text-white">Download PDF</button><button type="button" onClick={() => copyQuote(quote)} className="min-h-11 rounded-xl border border-[#b9d4e3] px-4 text-sm font-bold text-[#176b97]">Copy to new quote</button><button type="button" onClick={() => { if (window.confirm(`Clear the saved quote for ${quote.customer}?`)) setHistory((current) => current.filter((entry) => entry.id !== quote.id)); }} className="min-h-11 px-3 text-sm font-semibold text-[#a04444]">Clear</button></div></article>)}{history.length === 0 && <p className={`${card} text-center text-sm text-[#8294a0]`}>Saved quotations will appear here.</p>}</div>
+        {history.length > 0 && <button type="button" onClick={() => { if (window.confirm("Clear all shared quotations?")) void clearSavedQuotes(history.map((quote) => quote.id)); }} className="mt-4 min-h-11 text-sm font-semibold text-[#a04444]">Clear all history</button>}
+        <div className="mt-5 space-y-3">{history.filter((quote) => quote.customer.toLowerCase().includes(historySearch.toLowerCase())).map((quote) => <article key={quote.id} className={card}><div className="flex items-start justify-between gap-3"><div><h2 className="font-bold">{quote.customer}</h2><p className="mt-1 text-xs text-[#8294a0]">{new Date(quote.savedAt).toLocaleDateString("en-NG")} · {quote.items.length} items</p></div><strong className="text-sm tabular-nums text-[#176b97]">{money(quote.items.reduce((sum, item) => sum + item.product.priceKobo * item.quantity, 0) + quote.charges.reduce((sum, charge) => sum + charge.amountKobo, 0))}</strong></div><div className="mt-4 flex flex-wrap gap-2"><button type="button" onClick={() => downloadSavedPdf(quote)} className="min-h-11 rounded-xl bg-[#176b97] px-4 text-sm font-bold text-white">Download PDF</button><button type="button" onClick={() => copyQuote(quote)} className="min-h-11 rounded-xl border border-[#b9d4e3] px-4 text-sm font-bold text-[#176b97]">Copy to new quote</button><button type="button" onClick={() => { if (window.confirm(`Clear the saved quote for ${quote.customer}?`)) void clearSavedQuotes([quote.id]); }} className="min-h-11 px-3 text-sm font-semibold text-[#a04444]">Clear</button></div></article>)}{history.length === 0 && <p className={`${card} text-center text-sm text-[#8294a0]`}>Saved quotations will appear here.</p>}</div>
       </section>}
       {tab === "products" && <section className="mx-auto max-w-4xl">
         {productMode === "wizard" && <ProductWizard catalog={catalog} onSave={saveWizard} onCancel={() => setProductMode("category")} />}
@@ -304,7 +362,7 @@ export default function Home() {
           <button type="button" onClick={() => setProductMode("category")} className="mb-4 min-h-11 rounded-xl px-2 text-sm font-semibold text-[#176b97] hover:bg-white/70">← All groups</button>
           <div className="mb-5 flex items-center justify-between gap-3"><h2 className="text-xl font-bold">{productCategory} products</h2><button type="button" onClick={() => setProductMode("wizard")} className="min-h-11 rounded-xl bg-[#176b97] px-4 text-sm font-bold text-white">+ Add New Product</button></div>
           <label className={label}>Find a product<input className={field} value={productSearch} onChange={(e) => setProductSearch(e.target.value)} placeholder="Search name, type or size" /></label>
-          <div className="mt-5 grid gap-3">{productRows.map(([key, variants]) => { const first = variants[0]; return <article key={key} className={card}><div className="flex items-start justify-between gap-3"><div className="min-w-0"><strong className="block text-sm">{first.name}</strong><p className="mt-1 text-xs text-[#708796]">{first.section ? `${first.section} · ` : ""}{first.type} · {first.size}</p>{first.status === "Placeholder" && <p className="mt-2 text-xs font-semibold text-[#a05e26]">Workbook placeholder prices need updating</p>}</div><button type="button" onClick={() => { if (window.confirm(`Remove ${first.name} (${first.size}) from ${productCategory}?`)) setCatalog((current) => current.filter((product) => identity(product) !== key)); }} className="min-h-11 shrink-0 px-2 text-xs font-bold text-[#a04444]">Remove</button></div><div className="mt-3 grid gap-2">{variants.filter((product) => product.priceKobo > 0).map((product) => <div key={product.id} className="flex items-center justify-between gap-3 border-t border-[#dbe7ed] pt-2 text-sm"><span>{product.company}</span><span className="flex items-center gap-2"><strong className="tabular-nums">{money(product.priceKobo)}</strong><button type="button" onClick={() => { setEditingId(product.id); setPriceDraft(String(product.priceKobo / 100)); }} className="min-h-10 px-2 text-xs font-bold text-[#176b97]">Edit</button></span></div>)}{variants.every((product) => product.priceKobo === 0) && <span className="text-sm text-[#a05e26]">Price needed</span>}</div>{variants.some((product) => product.id === editingId) && <div className="mt-4 flex gap-2"><label className="sr-only" htmlFor="price-edit">New price</label><input id="price-edit" className={`${field} mt-0`} inputMode="decimal" value={priceDraft} onChange={(e) => setPriceDraft(e.target.value)} /><button type="button" onClick={() => updatePrice(editingId)} className="rounded-xl bg-[#176b97] px-4 text-sm font-bold text-white">Save</button></div>}</article>; })}{productRows.length === 0 && <p className={`${card} text-center text-sm text-[#708796]`}>No products found in this group.</p>}</div>
+          <div className="mt-5 grid gap-3">{productRows.map(([key, variants]) => { const first = variants[0]; return <article key={key} className={card}><div className="flex items-start justify-between gap-3"><div className="min-w-0"><strong className="block text-sm">{first.name}</strong><p className="mt-1 text-xs text-[#708796]">{first.section ? `${first.section} · ` : ""}{first.type} · {first.size}</p>{first.status === "Placeholder" && <p className="mt-2 text-xs font-semibold text-[#a05e26]">Workbook placeholder prices need updating</p>}</div><button type="button" onClick={() => void removeProduct(key, variants)} className="min-h-11 shrink-0 px-2 text-xs font-bold text-[#a04444]">Remove</button></div><div className="mt-3 grid gap-2">{variants.filter((product) => product.priceKobo > 0).map((product) => <div key={product.id} className="flex items-center justify-between gap-3 border-t border-[#dbe7ed] pt-2 text-sm"><span>{product.company}</span><span className="flex items-center gap-2"><strong className="tabular-nums">{money(product.priceKobo)}</strong><button type="button" onClick={() => { setEditingId(product.id); setPriceDraft(String(product.priceKobo / 100)); }} className="min-h-10 px-2 text-xs font-bold text-[#176b97]">Edit</button></span></div>)}{variants.every((product) => product.priceKobo === 0) && <span className="text-sm text-[#a05e26]">Price needed</span>}</div>{variants.some((product) => product.id === editingId) && <div className="mt-4 flex gap-2"><label className="sr-only" htmlFor="price-edit">New price</label><input id="price-edit" className={`${field} mt-0`} inputMode="decimal" value={priceDraft} onChange={(e) => setPriceDraft(e.target.value)} /><button type="button" onClick={() => updatePrice(editingId)} className="rounded-xl bg-[#176b97] px-4 text-sm font-bold text-white">Save</button></div>}</article>; })}{productRows.length === 0 && <p className={`${card} text-center text-sm text-[#708796]`}>No products found in this group.</p>}</div>
         </>}
       </section>}
       {notice && <div role="status" className="fixed bottom-24 left-1/2 z-40 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-full bg-[#143e57] px-5 py-3 text-xs font-semibold text-white shadow-lg lg:bottom-6">{notice}</div>}
