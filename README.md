@@ -64,6 +64,8 @@ Copy `web/env.example` to `web/.env.local` with your Supabase URL and publishabl
   - Wired Next.js frontend to Supabase Auth and shared `products` / `quotes` tables (`npm run lint` and `npm run build` passing).
   - Wired in-app Excel upload (`.xlsx`, `.xls`, `.csv`) directly to Supabase `public.products` with downloadable Excel template and graceful handling of missing headings.
   - Replaced the sample letterhead with the official Crystal Water Engineering Services Ltd letterhead (`web/public/letterhead-template.pdf`), aligned the PDF layout in `web/src/lib/quote-pdf.ts`, and regenerated `sample-quotation-letterhead.pdf`.
+  - Redesigned the web UI (`globals.css`, `page.tsx`, `sign-in.tsx`, `product-wizard.tsx`) in the Crystal Water Brand-Matched Architectural theme (alabaster canvas, royal cobalt, signature cobalt/orange-red double rule, orange-red active page highlights, animated glassmorphism sidebar drawer, floating cobalt mobile total pill, and smooth scroll/click transitions).
+  - Configured full PWA installability (`manifest.ts`, 192/512/180px PNG icons in `web/public/icons/`, iOS/viewport metadata in `layout.tsx`, `quotation-maker-v3` service worker in `sw.js`, and in-app `InstallAppButton` for Android, desktop, and iOS).
   - Added `supabase/.temp/` to `.gitignore`.
 - **Next steps to continue later:**
   1. Ensure `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are set in Vercel Project Settings → Environment Variables and redeploy.

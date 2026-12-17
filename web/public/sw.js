@@ -1,5 +1,11 @@
-const CACHE = "quotation-maker-v2";
-const SHELL = ["/", "/letterhead-template.pdf"];
+const CACHE = "quotation-maker-v3";
+const SHELL = [
+  "/",
+  "/letterhead-template.pdf",
+  "/icons/icon-192.png",
+  "/icons/icon-512.png",
+  "/icons/apple-touch-icon.png",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)));
@@ -26,7 +32,11 @@ self.addEventListener("fetch", (event) => {
     }).catch(() => caches.match(request).then((cached) => cached || caches.match("/"))));
     return;
   }
-  if (request.url.includes("/_next/static/") || request.url.endsWith("/letterhead-template.pdf")) {
+  if (
+    request.url.includes("/_next/static/") ||
+    request.url.endsWith("/letterhead-template.pdf") ||
+    request.url.includes("/icons/")
+  ) {
     event.respondWith(caches.match(request).then((cached) => cached || fetch(request).then((response) => {
       if (response.ok) {
         const copy = response.clone();

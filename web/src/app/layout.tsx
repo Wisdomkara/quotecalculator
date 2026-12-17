@@ -1,10 +1,30 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import ServiceWorker from "./service-worker";
 
 export const metadata: Metadata = {
-  title: "Quotation Maker",
-  description: "Create clear, accurate product quotations for customers.",
+  applicationName: "Crystal Water Quotation Maker",
+  title: "Crystal Water · Quotation Maker",
+  description: "Build Nigerian naira product quotations, manage shared prices, and export Crystal Water PDFs.",
+  appleWebApp: {
+    capable: true,
+    title: "Crystal Quotes",
+    statusBarStyle: "default",
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0f3b6e",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
