@@ -196,24 +196,27 @@ export default function Home() {
     setNotice("Product added");
   }
   const recent = recentIds.map((id) => catalog.find((p) => p.id === id)).filter((p): p is Product => Boolean(p));
-
-  return <div className="min-h-screen text-[#193347]">
-    {sidebarOpen && <button type="button" aria-label="Close menu" onClick={() => setSidebarOpen(false)} className="fixed inset-0 z-40 bg-[#102b3c]/35" />}
-    <aside aria-label="Product and quote menu" aria-hidden={!sidebarOpen} inert={!sidebarOpen} className={`glass-panel fixed inset-y-0 left-0 z-50 w-[min(84vw,320px)] overflow-y-auto p-5 transition-transform duration-200 motion-reduce:transition-none ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}`}>
-      <div className="mb-7 flex items-center justify-between"><strong className="text-lg">Menu</strong><button type="button" aria-label="Close menu" onClick={() => setSidebarOpen(false)} className="grid size-11 place-items-center rounded-xl border border-[#c8dbe5] text-xl">×</button></div>
+  function sidebarContent(close: () => void) {
+    return <>
       <nav className="grid gap-2" aria-label="Sidebar navigation">
-        <button type="button" onClick={() => { setTab("home"); setSidebarOpen(false); }} className="min-h-12 rounded-xl px-4 text-left text-sm font-bold hover:bg-white/70">New quote</button>
-        <button type="button" onClick={() => { setTab("history"); setSidebarOpen(false); }} className="min-h-12 rounded-xl px-4 text-left text-sm font-bold hover:bg-white/70">History</button>
-        <button type="button" onClick={() => { setTab("products"); setProductMode("category"); setSidebarOpen(false); }} className="min-h-12 rounded-xl px-4 text-left text-sm font-bold hover:bg-white/70">Products</button>
+        <button type="button" onClick={() => { setTab("home"); close(); }} className="min-h-12 rounded-xl px-4 text-left text-sm font-bold hover:bg-white/70">New quote</button>
+        <button type="button" onClick={() => { setTab("history"); close(); }} className="min-h-12 rounded-xl px-4 text-left text-sm font-bold hover:bg-white/70">History</button>
+        <button type="button" onClick={() => { setTab("products"); setProductMode("category"); close(); }} className="min-h-12 rounded-xl px-4 text-left text-sm font-bold hover:bg-white/70">Products</button>
       </nav>
       <p className="mb-3 mt-8 px-4 text-[11px] font-bold uppercase tracking-[.16em] text-[#607f92]">Product categories</p>
-      <div className="grid gap-2">{categories.map((value) => <button key={value} type="button" onClick={() => { setProductCategory(value); setTab("products"); setProductMode("choose"); setSidebarOpen(false); }} className="min-h-12 rounded-xl border border-white/70 bg-white/45 px-4 text-left text-sm font-semibold hover:bg-white/80">{value}</button>)}</div>
+      <div className="grid gap-2">{categories.map((value) => <button key={value} type="button" onClick={() => { setProductCategory(value); setTab("products"); setProductMode("choose"); close(); }} className="min-h-12 rounded-xl border border-white/70 bg-white/45 px-4 text-left text-sm font-semibold hover:bg-white/80">{value}</button>)}</div>
       <p className="mb-3 mt-8 px-4 text-[11px] font-bold uppercase tracking-[.16em] text-[#607f92]">Add to selected category</p>
-      <div className="grid gap-2"><button type="button" onClick={() => { setTab("products"); setProductMode("manual"); setSidebarOpen(false); }} className="min-h-12 rounded-xl px-4 text-left text-sm font-semibold hover:bg-white/70">Add manually</button><button type="button" onClick={() => { setTab("products"); setProductMode("upload"); setSidebarOpen(false); }} className="min-h-12 rounded-xl px-4 text-left text-sm font-semibold hover:bg-white/70">Upload price list</button></div>
-    </aside>
+      <div className="grid gap-2"><button type="button" onClick={() => { setTab("products"); setProductMode("manual"); close(); }} className="min-h-12 rounded-xl px-4 text-left text-sm font-semibold hover:bg-white/70">Add manually</button><button type="button" onClick={() => { setTab("products"); setProductMode("upload"); close(); }} className="min-h-12 rounded-xl px-4 text-left text-sm font-semibold hover:bg-white/70">Upload price list</button></div>
+    </>;
+  }
+
+  return <div className="min-h-screen text-[#193347]">
+    {sidebarOpen && <div className="lg:hidden"><button type="button" aria-label="Close menu" onClick={() => setSidebarOpen(false)} className="fixed inset-0 z-40 bg-[#102b3c]/35" /><aside role="dialog" aria-modal="true" aria-label="Product and quote menu" className="glass-panel fixed inset-y-0 left-0 z-50 w-[min(84vw,320px)] overflow-y-auto p-5"><div className="mb-7 flex items-center justify-between"><strong className="text-lg">Menu</strong><button type="button" aria-label="Close menu" onClick={() => setSidebarOpen(false)} className="grid size-11 place-items-center rounded-xl border border-[#c8dbe5] text-xl">×</button></div>{sidebarContent(() => setSidebarOpen(false))}</aside></div>}
+    <aside aria-label="Desktop sidebar" className="glass-panel fixed inset-y-0 left-0 hidden w-64 overflow-y-auto p-5 lg:block"><h2 className="mb-8 px-4 text-base font-bold">Workspace</h2>{sidebarContent(() => {})}</aside>
+    <div className="lg:pl-64">
     <header className="sticky top-0 z-30 border-b border-[#e2e9ee] bg-white/95 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-        <div className="flex items-center gap-3"><button type="button" aria-label="Open menu" aria-expanded={sidebarOpen} onClick={() => setSidebarOpen(true)} className="grid size-11 place-items-center rounded-xl border border-[#d4e2e9] text-xl hover:bg-[#eaf3f7]">☰</button><span className="grid size-9 place-items-center rounded-xl bg-[#143e57] text-lg font-bold text-white">Q</span><strong className="text-sm tracking-tight sm:text-base">Quotation Maker</strong></div>
+        <div className="flex items-center gap-3"><button type="button" aria-label="Open menu" aria-expanded={sidebarOpen} onClick={() => setSidebarOpen(true)} className="grid size-11 place-items-center rounded-xl border border-[#d4e2e9] text-xl hover:bg-[#eaf3f7] lg:hidden">☰</button><span className="grid size-9 place-items-center rounded-xl bg-[#143e57] text-lg font-bold text-white">Q</span><strong className="text-sm tracking-tight sm:text-base">Quotation Maker</strong></div>
       </div>
     </header>
     <main className="mx-auto max-w-6xl px-4 pb-36 pt-7 sm:px-6 lg:pb-14 lg:pt-10">
@@ -279,5 +282,6 @@ export default function Home() {
       {notice && <div role="status" className="fixed bottom-24 left-1/2 z-40 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-full bg-[#143e57] px-5 py-3 text-xs font-semibold text-white shadow-lg lg:bottom-6">{notice}</div>}
     </main>
     <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#dce5eb] bg-white shadow-[0_-8px_28px_rgba(20,52,72,.1)] lg:hidden">{tab === "quote" && <div className="flex items-center justify-between border-b border-[#e8eef2] px-4 py-2"><span className="text-xs text-[#8294a0]">Grand total <strong className="ml-2 text-base tabular-nums text-[#174d6a]">{money(total)}</strong></span><a href="#review-heading" className="rounded-lg bg-[#e8f2f7] px-3 py-2 text-xs font-bold text-[#176b97]">View quote</a></div>}<nav aria-label="Main navigation" className="grid grid-cols-3 px-2 pb-[env(safe-area-inset-bottom)]">{[["home", "New quote"], ["history", "History"], ["products", "Products"]].map(([value, name]) => <button key={value} type="button" onClick={() => { setTab(value as "home" | "history" | "products"); window.scrollTo(0, 0); }} aria-current={(value === "home" ? tab === "home" || tab === "quote" : tab === value) ? "page" : undefined} className={`min-h-16 border-t-2 text-xs font-bold ${(value === "home" ? tab === "home" || tab === "quote" : tab === value) ? "border-[#176b97] text-[#176b97]" : "border-transparent text-[#8294a0]"}`}>{name}</button>)}</nav></div>
+    </div>
   </div>;
 }
