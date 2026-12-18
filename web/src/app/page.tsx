@@ -175,7 +175,10 @@ export default function Home() {
   const typeProducts = sectionProducts.filter((p) => !type || p.type === type);
   const sizeProducts = typeProducts.filter((p) => !size || p.size === size);
   const nameProducts = sizeProducts.filter((p) => !productName || p.name === productName);
-  const selected = productName && size ? nameProducts.find((p) => p.company === company) : undefined;
+  const pricedVariants = productName && size
+    ? nameProducts.filter((p) => p.priceKobo > 0)
+    : [];
+  const selected = pricedVariants.find((p) => p.company === company) ?? pricedVariants[0];
   const materialsTotal = items.reduce((sum, item) => sum + item.product.priceKobo * item.quantity, 0);
   const total = materialsTotal + charges.reduce((sum, charge) => sum + charge.amountKobo, 0);
 
@@ -623,13 +626,29 @@ export default function Home() {
                         </select>
                       </label>
                     )}
-                    <label className={label}>
-                      Brand &amp; Price
-                      <select className={field} value={company} disabled={!productName || !size} onChange={(e) => setCompany(e.target.value)}>
-                        <option value="">Select a price</option>
-                        {nameProducts.filter((p) => p.priceKobo > 0).map((product) => <option key={product.id} value={product.company}>{product.company} — {money(product.priceKobo)}</option>)}
-                      </select>
-                    </label>
+                    {productName && size && (
+                      <div className="sm:col-span-2">
+                        <p className={label}>Company and unit price</p>
+                        {pricedVariants.length > 0 ? (
+                          <div className="mt-2 grid gap-2 sm:grid-cols-2" role="group" aria-label="Company and unit price">
+                            {pricedVariants.map((product) => (
+                              <button
+                                key={product.id}
+                                type="button"
+                                aria-pressed={selected?.id === product.id}
+                                onClick={() => setCompany(product.company)}
+                                className={`tap flex min-h-14 items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left text-sm ${selected?.id === product.id ? "border-[#0f3b6e] bg-[#edf4fb] text-[#0f3b6e]" : "border-[#dcd9d0] bg-[#fcfbf9] text-[#425466]"}`}
+                              >
+                                <span className="font-semibold">{product.company}</span>
+                                <strong className="shrink-0 tabular-nums">{money(product.priceKobo)}</strong>
+                              </button>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="mt-2 text-sm text-[#9a4b21]">This product has no usable price in the catalogue yet. Add its price in Products.</p>
+                        )}
+                      </div>
+                    )}
                     <div>
                       <p className={label}>Quantity</p>
                       <div className="mt-2 flex h-12 items-center justify-between rounded-xl border border-[#dcd9d0] bg-[#fcfbf9] px-2">
@@ -642,13 +661,13 @@ export default function Home() {
 
                   <div className="mt-5 flex min-h-14 items-center justify-between gap-3 rounded-xl border border-[#e7e5de] bg-[#faf9f6] px-4 py-3">
                     <div>
-                      <p className="text-[11px] font-bold uppercase tracking-[.08em] text-[#6d7b89]">Selected price</p>
+                      <p className="text-[11px] font-bold uppercase tracking-[.08em] text-[#6d7b89]">Amount for {quantity} {quantity === 1 ? "item" : "items"}</p>
                       <strong className="mt-0.5 block text-lg tabular-nums text-[#0f3b6e]">
-                        {selected ? selected.priceKobo > 0 ? money(selected.priceKobo * quantity) : "Price needed" : "—"}
+                        {selected ? money(selected.priceKobo * quantity) : "—"}
                       </strong>
                     </div>
                     <span className="text-right text-xs text-[#5c6a78]">
-                      {selected ? selected.priceKobo > 0 ? `${money(selected.priceKobo)} each` : "Set a price in Products" : "Select options above"}
+                      {selected ? `${quantity} × ${money(selected.priceKobo)} each` : productName && size ? "Price needed in Products" : "Select options above"}
                     </span>
                   </div>
 
