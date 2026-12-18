@@ -776,7 +776,7 @@ export default function Home() {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="text-sm font-bold text-[#0f3b6e]">Additional charges</h3>
                       <div className="flex flex-wrap gap-1.5">
-                        {["Labour", "Carriage", "Service charge"].map((preset) => (
+                        {["Carriage", "Installation Cost", "Contingencies", "Labour", "Service charge"].map((preset) => (
                           <button key={preset} type="button" onClick={() => setChargeLabel(preset)} className={`tap rounded-full border px-2.5 py-1 text-[11px] font-semibold ${chargeLabel === preset ? "border-[#e04826] bg-[#fff1ed] text-[#e04826]" : "border-[#dcd9d0] bg-[#faf9f6] text-[#5c6a78] hover:border-[#0f3b6e]"}`}>
                             + {preset}
                           </button>
@@ -784,7 +784,7 @@ export default function Home() {
                       </div>
                     </div>
                     <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-                      <label className={label}>Charge name<input className={field} list="charge-options" value={chargeLabel} onChange={(e) => setChargeLabel(e.target.value)} placeholder="e.g. Labour" /><datalist id="charge-options"><option value="Labour" /><option value="Service charge" /><option value="Carriage" /></datalist></label>
+                      <label className={label}>Charge name<input className={field} list="charge-options" value={chargeLabel} onChange={(e) => setChargeLabel(e.target.value)} placeholder="e.g. Carriage" /><datalist id="charge-options"><option value="Carriage" /><option value="Installation Cost" /><option value="Contingencies" /><option value="Labour" /><option value="Service charge" /></datalist></label>
                       <label className={label}>Amount (₦)<input className={field} inputMode="decimal" value={chargeAmount} onChange={(e) => setChargeAmount(e.target.value)} placeholder="0.00" /></label>
                       <button type="button" onClick={addCharge} disabled={!chargeLabel.trim() || !parseNaira(chargeAmount)} className="tap min-h-12 rounded-xl border border-[#0f3b6e] px-5 text-sm font-bold text-[#0f3b6e] hover:bg-[#f1f5fa] disabled:border-[#dcd9d0] disabled:text-[#a6afb8]">Add charge</button>
                     </div>
@@ -833,7 +833,7 @@ export default function Home() {
                         <div key={item.id} className="flex justify-between gap-3 border-b border-[#eceae4] py-3 text-sm last:border-0">
                           <span className="min-w-0">
                             <strong className="block text-[#16263a]">{item.product.name}</strong>
-                            <small className="mt-0.5 block text-[#6d7b89]">{item.product.size} · {item.quantity} × {money(item.product.priceKobo)}</small>
+                            <small className="mt-0.5 block text-[#6d7b89]">{item.product.size} · {formatCompany(item.product.company)} · {item.quantity} × {money(item.product.priceKobo)}</small>
                           </span>
                           <strong className="shrink-0 tabular-nums text-[#0f3b6e]">{money(item.product.priceKobo * item.quantity)}</strong>
                         </div>
