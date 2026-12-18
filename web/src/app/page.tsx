@@ -12,6 +12,7 @@ import InstallAppButton from "./install-prompt";
 import { ThemeToggle } from "./theme-provider";
 import { AiLoader } from "@/components/ui/ai-loader";
 import { BorderBeam } from "@/components/ui/border-beam";
+import ShareQuoteModal from "@/components/share-quote-modal";
 
 const categories = ["Pipes", "Fittings", "General"];
 const productSection = (product: Product) => product.category === "General" ? "General" : product.section || "";
@@ -76,6 +77,7 @@ export default function Home() {
   const [customer, setCustomer] = useState("");
   const [contact, setContact] = useState("");
   const [notice, setNotice] = useState("");
+  const [shareTarget, setShareTarget] = useState<{ quote: SavedQuote; isSaved: boolean } | null>(null);
 
   useEffect(() => {
     const client = supabase;
@@ -255,6 +257,23 @@ export default function Home() {
   async function downloadSavedPdf(saved: SavedQuote) {
     try { downloadPdf(await makeQuotePdf(saved), `quotation-${saved.id.slice(0, 8)}.pdf`); }
     catch { setNotice("Could not download this PDF."); }
+  }
+  function openDraftShare() {
+    if (!customer.trim() || items.length === 0) return;
+    setShareTarget({
+      quote: { id: crypto.randomUUID(), customer: customer.trim(), contact, items, charges, savedAt: new Date().toISOString() },
+      isSaved: false,
+    });
+  }
+  async function saveSharedDraft(saved: SavedQuote) {
+    try {
+      await saveQuote(saved);
+      setHistory((current) => [saved, ...current]);
+      setNotice("Quotation saved to History");
+    } catch (error) {
+      setNotice(`Could not save this quotation: ${error instanceof Error ? error.message : "Please try again."}`);
+      throw error;
+    }
   }
   function copyQuote(saved: SavedQuote) {
     setCustomer(saved.customer); setContact(saved.contact);
@@ -847,10 +866,20 @@ export default function Home() {
                   <button type="button" onClick={generatePdf} disabled={!customer.trim() || items.length === 0 || saving} className="tap min-h-13 w-full rounded-xl bg-[#0f3b6e] text-sm font-bold text-white shadow-sm hover:bg-[#0c2f59] disabled:bg-[#b5bec7]">
                     {saving ? "Generating PDF…" : "Generate & Download PDF"}
                   </button>
+                  <button type="button" onClick={openDraftShare} disabled={!customer.trim() || items.length === 0 || saving} className="tap mt-2.5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#0f3b6e] bg-white text-sm font-bold text-[#0f3b6e] hover:bg-[#f1f5fa] disabled:border-[#dcd9d0] disabled:text-[#a6afb8]">
+                    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2">
+                      <circle cx="18" cy="5" r="3" />
+                      <circle cx="6" cy="12" r="3" />
+                      <circle cx="18" cy="19" r="3" />
+                      <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+                      <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+                    </svg>
+                    Share quotation
+                  </button>
                   <button type="button" onClick={() => { if (window.confirm("Clear every field in this draft?")) clearQuote(); }} className="tap mt-2 min-h-10 w-full rounded-xl text-xs font-semibold text-[#c82829] hover:bg-[#fff1ed]">
                     Clear this quote
                   </button>
-                  <p className="mt-2 text-center text-xs text-[#7b8894]">Uses the Crystal Water letterhead. Saves to History and starts a blank quote.</p>
+                  <p className="mt-2 text-center text-xs text-[#7b8894]">Uses the Crystal Water letterhead. Download saves to History; Share opens all device &amp; web options.</p>
                 </div>
               </div>
               </BorderBeam>
@@ -881,6 +910,16 @@ export default function Home() {
                       </div>
                       <div className="mt-4 flex flex-wrap gap-2">
                         <button type="button" onClick={() => downloadSavedPdf(quote)} className="tap min-h-10 rounded-xl bg-[#0f3b6e] px-4 text-xs font-bold text-white hover:bg-[#0c2f59]">Download PDF</button>
+                        <button type="button" onClick={() => setShareTarget({ quote, isSaved: true })} className="tap inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[#e04826] px-4 text-xs font-bold text-white shadow-xs hover:bg-[#c83d1e]">
+                          <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.2">
+                            <circle cx="18" cy="5" r="3" />
+                            <circle cx="6" cy="12" r="3" />
+                            <circle cx="18" cy="19" r="3" />
+                            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+                            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+                          </svg>
+                          Share
+                        </button>
                         <button type="button" onClick={() => copyQuote(quote)} className="tap min-h-10 rounded-xl border border-[#0f3b6e] px-4 text-xs font-bold text-[#0f3b6e] hover:bg-[#f1f5fa]">Copy to new quote</button>
                         <button type="button" onClick={() => { if (window.confirm(`Clear the saved quote for ${quote.customer}?`)) void clearSavedQuotes([quote.id]); }} className="tap min-h-10 rounded-xl px-3 text-xs font-semibold text-[#c82829] hover:bg-[#fff1ed]">Clear</button>
                       </div>
@@ -1022,6 +1061,15 @@ export default function Home() {
           <div role="status" className="panel-enter fixed bottom-32 left-1/2 z-40 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-full bg-[#0f3b6e] px-5 py-3 text-xs font-bold text-white shadow-xl lg:bottom-6 lg:left-[calc(50%+9rem)]">
             {notice}
           </div>
+        )}
+        {shareTarget && (
+          <ShareQuoteModal
+            quote={shareTarget.quote}
+            isSaved={shareTarget.isSaved}
+            onSaveToHistory={shareTarget.isSaved ? undefined : () => saveSharedDraft(shareTarget.quote)}
+            onClose={() => setShareTarget(null)}
+            onFeedback={setNotice}
+          />
         )}
       </main>
       </div>
