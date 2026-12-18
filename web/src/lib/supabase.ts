@@ -3,12 +3,22 @@ import { createClient, SupabaseClient } from "@supabase/supabase-js";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
+const SESSION_TOKEN_KEY = "quotation-maker-session-token";
 const APPROVED_EMAIL_KEY = "quotation-maker-approved-email";
 
 export const isSupabaseConfigured = Boolean(url && key);
 
 let activeClient: SupabaseClient | null = null;
-let activeEmailKey: string | null = null;
+let activeTokenKey: string | null = null;
+
+export function getStoredSessionToken() {
+  if (typeof window === "undefined") return "";
+  try {
+    return (localStorage.getItem(SESSION_TOKEN_KEY) || "").trim();
+  } catch {
+    return "";
+  }
+}
 
 export function getStoredApprovedEmail() {
   if (typeof window === "undefined") return "";
@@ -19,35 +29,38 @@ export function getStoredApprovedEmail() {
   }
 }
 
-export function setStoredApprovedEmail(email: string) {
-  const clean = email.trim().toLowerCase();
+export function setStoredSession(token: string, email: string) {
+  const cleanToken = token.trim();
+  const cleanEmail = email.trim().toLowerCase();
   if (typeof window !== "undefined") {
     try {
-      localStorage.setItem(APPROVED_EMAIL_KEY, clean);
+      localStorage.setItem(SESSION_TOKEN_KEY, cleanToken);
+      localStorage.setItem(APPROVED_EMAIL_KEY, cleanEmail);
     } catch {
       /* Ignore storage errors */
     }
   }
   activeClient = null;
-  activeEmailKey = null;
+  activeTokenKey = null;
 }
 
-export function clearStoredApprovedEmail() {
+export function clearStoredSession() {
   if (typeof window !== "undefined") {
     try {
+      localStorage.removeItem(SESSION_TOKEN_KEY);
       localStorage.removeItem(APPROVED_EMAIL_KEY);
     } catch {
       /* Ignore storage errors */
     }
   }
   activeClient = null;
-  activeEmailKey = null;
+  activeTokenKey = null;
 }
 
-export function getSupabaseClient(emailOverride?: string): SupabaseClient | null {
+export function getSupabaseClient(tokenOverride?: string): SupabaseClient | null {
   if (!url || !key) return null;
-  const email = (emailOverride ?? getStoredApprovedEmail()).trim().toLowerCase();
-  if (activeClient && activeEmailKey === email) return activeClient;
+  const token = (tokenOverride ?? getStoredSessionToken()).trim();
+  if (activeClient && activeTokenKey === token) return activeClient;
 
   activeClient = createClient(url, key, {
     auth: {
@@ -55,8 +68,8 @@ export function getSupabaseClient(emailOverride?: string): SupabaseClient | null
       autoRefreshToken: false,
       detectSessionInUrl: false,
     },
-    global: email ? { headers: { "x-approved-email": email } } : undefined,
+    global: token ? { headers: { "x-session-token": token } } : undefined,
   });
-  activeEmailKey = email;
+  activeTokenKey = token;
   return activeClient;
 }

@@ -5,6 +5,8 @@ import workbookProducts from "@/data/price-list.json";
 import generalPrices from "@/data/general-prices.json";
 
 export type ApprovedRole = "owner" | "staff" | "software-developer";
+export type AuthSession = { token: string; email: string; role: ApprovedRole };
+export type EmailCheckResult = { approved: boolean; hasPassword: boolean; role: ApprovedRole | null };
 export type Item = { id: string; product: Product; quantity: number };
 export type Charge = { id: string; label: string; amountKobo: number };
 export type SavedQuote = { id: string; customer: string; contact: string; items: Item[]; charges: Charge[]; savedAt: string };
@@ -15,8 +17,8 @@ type ProductRow = {
 };
 type QuoteRow = { id: string; customer: string; contact: string; items: Item[]; charges: Charge[]; saved_at: string };
 
-const client = (emailOverride?: string) => {
-  const instance = getSupabaseClient(emailOverride);
+const client = (tokenOverride?: string) => {
+  const instance = getSupabaseClient(tokenOverride);
   if (!instance) throw new Error("Supabase is not configured for this deployment.");
   return instance;
 };
@@ -35,12 +37,58 @@ const toProductRow = (product: Product) => ({
   removed_at: null, updated_at: new Date().toISOString(),
 });
 
-export async function loadApproval(email: string) {
+export async function checkApprovedEmail(email: string): Promise<EmailCheckResult> {
   const clean = email.trim().toLowerCase();
-  const { data, error } = await client(clean).from("approved_emails")
-    .select("role, active").eq("email", clean).maybeSingle();
+  const { data, error } = await client("").rpc("check_approved_email", { p_email: clean });
   errorMessage(error);
-  return data?.active ? data.role as ApprovedRole : null;
+  const result = data as { approved?: boolean; has_password?: boolean; role?: ApprovedRole | null } | null;
+  return {
+    approved: Boolean(result?.approved),
+    hasPassword: Boolean(result?.has_password),
+    role: result?.role ?? null,
+  };
+}
+
+export async function setInitialPassword(email: string, password: string): Promise<AuthSession> {
+  const clean = email.trim().toLowerCase();
+  const { data, error } = await client("").rpc("set_initial_password", {
+    p_email: clean,
+    p_password: password,
+  });
+  errorMessage(error);
+  const result = data as { token: string; email: string; role: ApprovedRole } | null;
+  if (!result?.token || !result.email || !result.role) {
+    throw new Error("Could not create your session.");
+  }
+  return result;
+}
+
+export async function signInWithPassword(email: string, password: string): Promise<AuthSession> {
+  const clean = email.trim().toLowerCase();
+  const { data, error } = await client("").rpc("sign_in_with_password", {
+    p_email: clean,
+    p_password: password,
+  });
+  errorMessage(error);
+  const result = data as { token: string; email: string; role: ApprovedRole } | null;
+  if (!result?.token || !result.email || !result.role) {
+    throw new Error("Invalid email or password.");
+  }
+  return result;
+}
+
+export async function getCurrentSession(): Promise<{ email: string; role: ApprovedRole } | null> {
+  const { data, error } = await client().rpc("get_current_session");
+  errorMessage(error);
+  const result = data as { email?: string; role?: ApprovedRole } | null;
+  return result?.email && result.role ? { email: result.email, role: result.role } : null;
+}
+
+export async function signOutSession() {
+  const { error } = await client().rpc("sign_out_session");
+  if (error) {
+    /* Ignore sign-out RPC errors if token already expired */
+  }
 }
 
 export async function loadSharedData() {

@@ -19,15 +19,16 @@ A private web app for approved business users to build product quotations in Nig
 
 The supplied `Plumbing_Price_List.xlsx` is imported as the initial catalogue. Its repeated rows are deduplicated. At the user's request, workbook placeholder figures and starting estimates for missing rows are available as **Provisional** prices so every initial product can be quoted and edited later. The `scripts/import_price_list.py` script regenerates `web/src/data/price-list.json` from that workbook, `web/src/data/general-prices.json` holds provisional General prices, and `scripts/generate_seed_sql.mjs` generates `supabase/seed.sql` (839 variants across PPR, PVC, and General). Existing shared catalogues receive these provisional prices automatically on sign-in, without replacing prices already entered by staff. Prices from the older example images are no longer the initial catalogue.
 
-### Supabase & authentication (direct SQL-approved email access)
+### Supabase & authentication (SQL-approved email + password)
 
 - **Tables & RLS in Supabase (`supabase/migrations/`):**
-  - `public.approved_emails` — SQL-managed allowlist supporting `'owner'`, `'staff'`, and `'software-developer'` roles (`20261217143303_shared_catalog_and_auth.sql` + `20261217145548_allow_software_developer_role.sql`).
+  - `public.approved_emails` — SQL-managed allowlist supporting `'owner'`, `'staff'`, and `'software-developer'` roles with bcrypt-hashed passwords (`password_hash`).
+  - `public.user_sessions` — 30-day opaque session tokens issued after password verification (locked down from direct API reads).
   - `public.products` — Shared product catalogue across PPR, PVC, General, and custom categories with soft-delete (`removed_at`) and active identity uniqueness index. Seeded via `supabase/seed.sql` (839 rows for a new installation).
   - `public.quotes` — Shared quotation history storing customer details, line-item/price snapshots (`items` JSONB), and additional charges (`charges` JSONB).
-  - `20261218110000_direct_approved_email_access.sql` — Drops `public.restrict_signup_to_approved_emails` and updates RLS policies so active emails in `public.approved_emails` sign in directly via the `x-approved-email` request header with no magic-link email sent.
+  - `20261218111000_approved_email_password_auth.sql` — Drops `public.restrict_signup_to_approved_emails`, adds bcrypt password verification (enforcing 8+ chars, 1 uppercase letter, and 1 number) + `x-session-token` RLS policies with zero email links sent.
 - **Frontend connected (`web/src/lib/supabase.ts`, `web/src/lib/shared-data.ts`, `web/src/app/sign-in.tsx`, `web/src/app/page.tsx`):**
-  - Sign-in screen checks the entered email directly against `public.approved_emails` in Supabase SQL—no email link is sent and Supabase email rate limits are never triggered.
+  - Sign-in screen verifies SQL-approved emails with password (prompting first-time password creation when an email is newly added via SQL)—no email link is sent and Supabase email rate limits are never triggered.
   - Products and saved quotations sync directly with Supabase across devices; in-progress quote drafts remain stored locally per device/user (`quotation-maker-draft-<userId>`).
   - Direct in-app Excel upload (`web/src/lib/excel-import.ts`) parses `.xlsx`, `.xls`, and `.csv` workbooks (supporting both standard headings `Category · Section · Type · Size · Name · Company · Price · Status · Note` and multi-brand price columns), shows a review before saving, preserves existing prices when imported prices are blank, and provides a downloadable `.xlsx` template.
   - See `supabase/README.md` for SQL commands to add/deactivate approved emails and deployment setup.
