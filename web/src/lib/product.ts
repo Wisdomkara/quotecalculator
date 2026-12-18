@@ -14,8 +14,8 @@ export type Product = {
 export const groups = ["PPR", "PVC", "General"] as const;
 export const priceVariants = (group: string, section: string) =>
   group === "PPR" ? ["Formul", "Sanica", "China"]
-    : group === "PVC" && section === "Pipes" ? ["Top Choice Nigeria Long", "Top Choice Nigeria Short", "Foreign"]
-      : group === "PVC" ? ["Nigeria", "Foreign"] : ["Standard"];
+    : group === "PVC" && section === "Pipes" ? ["Top Choice Nigeria Long", "Top Choice Nigeria Short", "Nigeria", "Foreign"]
+      : group === "PVC" ? ["Top Choice", "Nigeria", "Foreign"] : ["Standard"];
 
 export const identity = (product: Pick<Product, "category" | "section" | "type" | "size" | "name">) =>
   [product.category, product.section || "", product.type, product.size, product.name]

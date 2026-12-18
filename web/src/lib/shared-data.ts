@@ -76,10 +76,23 @@ async function applyStartingPrices(catalog: Product[]) {
   const pricedGroups = new Set(catalog.filter((product) => product.priceKobo > 0).map(identity));
   const unpricedGroups = new Set(unpriced.map(identity));
   const existingVariants = new Set(catalog.map(variantIdentity));
-  const newVariants = (workbookProducts as Product[]).filter((product) =>
+  const legacyVariants = (workbookProducts as Product[]).filter((product) =>
     product.status === "Provisional" && unpricedGroups.has(identity(product)) &&
     !pricedGroups.has(identity(product)) && !existingVariants.has(variantIdentity(product)),
   );
+  const pvcEstimates = (workbookProducts as Product[]).filter((product) =>
+    product.category === "PVC" && product.status === "Provisional" &&
+    catalog.some((entry) => identity(entry) === identity(product)) &&
+    !existingVariants.has(variantIdentity(product)),
+  );
+  let newPvcVariants = pvcEstimates;
+  if (pvcEstimates.length) {
+    const { data, error } = await client().from("products").select("id").in("id", pvcEstimates.map((product) => product.id));
+    errorMessage(error);
+    const knownIds = new Set((data as Array<{ id: string }>).map((row) => row.id));
+    newPvcVariants = pvcEstimates.filter((product) => !knownIds.has(product.id));
+  }
+  const newVariants = [...legacyVariants, ...newPvcVariants];
   const generalUpdates = catalog.filter((product) =>
     product.category === "General" && product.priceKobo === 0 && product.company === "Standard" && !product.status &&
     Object.prototype.hasOwnProperty.call(generalPrices, product.name),

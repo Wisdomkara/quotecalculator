@@ -59,6 +59,7 @@ export default function Home() {
   const [section, setSection] = useState("");
   const [type, setType] = useState("");
   const [company, setCompany] = useState("");
+  const [length, setLength] = useState("");
   const [size, setSize] = useState("");
   const [productName, setProductName] = useState("");
   const [quantity, setQuantity] = useState(1);
@@ -173,12 +174,18 @@ export default function Home() {
   const categoryProducts = catalog.filter((p) => p.category === category);
   const sectionProducts = categoryProducts.filter((p) => !section || p.section === section);
   const typeProducts = sectionProducts.filter((p) => !type || p.type === type);
-  const sizeProducts = typeProducts.filter((p) => !size || p.size === size);
+  const availableTypes = section ? unique(catalog.filter((p) => p.section === section).map((p) => p.category === "PVC" ? "PVC" : p.type)) : [];
+  const availableCompanies = type ? unique(typeProducts.map((p) => p.company.startsWith("Top Choice Nigeria ") ? "Top Choice" : p.company)) : [];
+  const selectedCompany = category === "PVC" && section === "Pipes" && company === "Top Choice"
+    ? (length ? `Top Choice Nigeria ${length}` : "") : company;
+  const companyProducts = category === "General" ? typeProducts
+    : typeProducts.filter((p) => selectedCompany && p.company === selectedCompany);
+  const sizeProducts = companyProducts.filter((p) => !size || p.size === size);
   const nameProducts = sizeProducts.filter((p) => !productName || p.name === productName);
   const pricedVariants = productName && size
     ? nameProducts.filter((p) => p.priceKobo > 0)
     : [];
-  const selected = pricedVariants.find((p) => p.company === company) ?? pricedVariants[0];
+  const selected = category === "General" ? pricedVariants[0] : pricedVariants.find((p) => p.company === selectedCompany);
   const materialsTotal = items.reduce((sum, item) => sum + item.product.priceKobo * item.quantity, 0);
   const total = materialsTotal + charges.reduce((sum, charge) => sum + charge.amountKobo, 0);
 
@@ -189,14 +196,14 @@ export default function Home() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
   function changeCategory(next: string) {
-    setSection(next === "General" ? "" : next); setCategory(next === "General" ? "General" : ""); setType(""); setCompany(""); setSize(""); setProductName("");
+    setSection(next === "General" ? "" : next); setCategory(next === "General" ? "General" : ""); setType(""); setCompany(""); setLength(""); setSize(""); setProductName("");
   }
   function addItem() {
     if (!selected || selected.priceKobo <= 0 || !Number.isSafeInteger(quantity) || quantity < 1) return;
     setItems((current) => [...current, { id: crypto.randomUUID(), product: selected, quantity }]);
     setRecentIds((current) => [selected.id, ...current.filter((id) => id !== selected.id)].slice(0, 5));
     setNotice(`${selected.name} added`);
-    setSection(""); setType(""); setCompany(""); setSize(""); setProductName(""); setQuantity(1);
+    setSection(""); setType(""); setCompany(""); setLength(""); setSize(""); setProductName(""); setQuantity(1);
   }
   function updateQuantity(id: string, next: number) {
     if (!Number.isSafeInteger(next) || next < 1) return;
@@ -210,7 +217,7 @@ export default function Home() {
   }
   function clearQuote() {
     setCustomer(""); setContact(""); setItems([]); setCharges([]);
-    setCategory(""); setSection(""); setType(""); setCompany(""); setSize(""); setProductName(""); setQuantity(1);
+    setCategory(""); setSection(""); setType(""); setCompany(""); setLength(""); setSize(""); setProductName(""); setQuantity(1);
     setChargeLabel("Labour"); setChargeAmount("");
   }
   function downloadPdf(bytes: Uint8Array, name: string) {
@@ -559,7 +566,7 @@ export default function Home() {
                       <p className={label}>Recently used</p>
                       <div className="mt-2.5 flex gap-2 overflow-x-auto pb-1">
                         {recent.map((p) => (
-                          <button key={p.id} type="button" onClick={() => { setCategory(p.category); setSection(p.section || ""); setType(p.type); setSize(p.size); setProductName(p.name); setCompany(p.company); }} className="tap min-h-9 shrink-0 rounded-full border border-[#dcd9d0] bg-[#faf9f6] px-3.5 text-xs font-semibold text-[#0f3b6e] hover:border-[#0f3b6e] hover:bg-[#f1f5fa]">
+                          <button key={p.id} type="button" onClick={() => { setCategory(p.category); setSection(p.section || ""); setType(p.type); setSize(p.size); setProductName(p.name); setCompany(p.company.startsWith("Top Choice Nigeria ") ? "Top Choice" : p.company); setLength(p.company.startsWith("Top Choice Nigeria ") ? p.company.slice("Top Choice Nigeria ".length) : ""); }} className="tap min-h-9 shrink-0 rounded-full border border-[#dcd9d0] bg-[#faf9f6] px-3.5 text-xs font-semibold text-[#0f3b6e] hover:border-[#0f3b6e] hover:bg-[#f1f5fa]">
                             {p.name} · {p.size}
                           </button>
                         ))}
@@ -584,22 +591,37 @@ export default function Home() {
                   <div className="mt-5 grid gap-4 sm:grid-cols-2">
                     {section && (
                       <label className={label}>
-                        Material
-                        <select className={field} value={category} onChange={(e) => { setCategory(e.target.value); setType(""); setSize(""); setProductName(""); setCompany(""); }}>
-                          <option value="">Select PPR or PVC</option>
-                          <option value="PPR">PPR</option>
-                          <option value="PVC">PVC</option>
+                        {section === "Pipes" ? "Pipe type" : "Fitting type"}
+                        <select className={field} value={type} onChange={(e) => { const next = e.target.value; setType(next); setCategory(next ? next === "PVC" ? "PVC" : "PPR" : ""); setCompany(""); setLength(""); setSize(""); setProductName(""); }}>
+                          <option value="">Select a type</option>
+                          {["PPR", "PVC", "Threaded", "Gumming", "Clipping", ...availableTypes.filter((value) => !["PPR", "PVC", "Threaded", "Gumming", "Clipping"].includes(value))].filter((value) => availableTypes.includes(value)).map((value) => <option key={value}>{value}</option>)}
                         </select>
                       </label>
                     )}
-                    {category === "PPR" && (
-                      <label className={label}>
-                        Type
-                        <select className={field} value={type} disabled={!section} onChange={(e) => { setType(e.target.value); setSize(""); setProductName(""); setCompany(""); }}>
-                          <option value="">Select a type</option>
-                          {unique(sectionProducts.map((p) => p.type)).map((value) => <option key={value}>{value}</option>)}
-                        </select>
-                      </label>
+                    {section && type && (
+                      <div className="sm:col-span-2">
+                        <p className={label}>Company</p>
+                        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3" role="group" aria-label="Company">
+                          {(category === "PVC" ? ["Top Choice", "Nigeria", "Foreign"] : ["Sanica", "Formul", "China", "Unspecified"])
+                            .filter((value) => availableCompanies.includes(value)).map((value) => (
+                              <button key={value} type="button" aria-pressed={company === value} onClick={() => { setCompany(value); setLength(""); setSize(""); setProductName(""); }} className={`tap min-h-12 rounded-xl border px-3 py-2 text-sm font-semibold ${company === value ? "border-[#0f3b6e] bg-[#edf4fb] text-[#0f3b6e]" : "border-[#dcd9d0] bg-[#fcfbf9] text-[#425466]"}`}>
+                                {value}
+                              </button>
+                            ))}
+                        </div>
+                      </div>
+                    )}
+                    {category === "PVC" && section === "Pipes" && company === "Top Choice" && (
+                      <div className="sm:col-span-2">
+                        <p className={label}>Pipe length</p>
+                        <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="Pipe length">
+                          {["Long", "Short"].map((value) => (
+                            <button key={value} type="button" aria-pressed={length === value} onClick={() => { setLength(value); setSize(""); setProductName(""); }} className={`tap min-h-12 rounded-xl border px-3 py-2 text-sm font-semibold ${length === value ? "border-[#0f3b6e] bg-[#edf4fb] text-[#0f3b6e]" : "border-[#dcd9d0] bg-[#fcfbf9] text-[#425466]"}`}>
+                              {value}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                     )}
                     {category === "General" && (
                       <label className={label}>
@@ -610,43 +632,32 @@ export default function Home() {
                         </select>
                       </label>
                     )}
-                    <label className={label}>
+                    {(category === "General" || selectedCompany) && <label className={label}>
                       Size
-                      <select className={field} value={size} disabled={category === "General" ? !productName : !category || (category === "PPR" && !type)} onChange={(e) => { const next = e.target.value; setSize(next); setProductName(section === "Pipes" ? (category === "PVC" ? "PVC Pipe" : "Pipe") : category === "General" ? productName : ""); setCompany(""); }}>
+                      <select className={field} value={size} disabled={category === "General" ? !productName : !selectedCompany} onChange={(e) => { const next = e.target.value; setSize(next); setProductName(section === "Pipes" ? (category === "PVC" ? "PVC Pipe" : "Pipe") : category === "General" ? productName : ""); }}>
                         <option value="">Select a size</option>
-                        {unique((category === "PPR" ? sectionProducts : typeProducts).filter((p) => category !== "General" || p.name === productName).map((p) => p.size)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map((value) => <option key={value}>{value}</option>)}
+                        {unique((category === "General" ? typeProducts : companyProducts).filter((p) => category !== "General" || p.name === productName).map((p) => p.size)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map((value) => {
+                          const price = (category === "General" ? typeProducts : companyProducts).find((p) => p.size === value && (category !== "General" || p.name === productName));
+                          return <option key={value} value={value}>{value}{price && (section === "Pipes" || category === "General") ? ` — ${money(price.priceKobo)}` : ""}</option>;
+                        })}
                       </select>
-                    </label>
-                    {category !== "General" && section === "Fittings" && (
+                    </label>}
+                    {category !== "General" && section === "Fittings" && size && (
                       <label className={label}>
                         Product name
-                        <select className={field} value={productName} disabled={!size} onChange={(e) => { setProductName(e.target.value); setCompany(""); }}>
+                        <select className={field} value={productName} onChange={(e) => setProductName(e.target.value)}>
                           <option value="">Select a product</option>
-                          {unique(sizeProducts.map((p) => p.name)).sort().map((value) => <option key={value}>{value}</option>)}
+                          {unique(sizeProducts.map((p) => p.name)).sort().map((value) => {
+                            const price = sizeProducts.find((p) => p.name === value);
+                            return <option key={value} value={value}>{value}{price ? ` — ${money(price.priceKobo)}` : ""}</option>;
+                          })}
                         </select>
                       </label>
                     )}
-                    {productName && size && (
+                    {productName && size && selected && (
                       <div className="sm:col-span-2">
-                        <p className={label}>Company and unit price</p>
-                        {pricedVariants.length > 0 ? (
-                          <div className="mt-2 grid gap-2 sm:grid-cols-2" role="group" aria-label="Company and unit price">
-                            {pricedVariants.map((product) => (
-                              <button
-                                key={product.id}
-                                type="button"
-                                aria-pressed={selected?.id === product.id}
-                                onClick={() => setCompany(product.company)}
-                                className={`tap flex min-h-14 items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left text-sm ${selected?.id === product.id ? "border-[#0f3b6e] bg-[#edf4fb] text-[#0f3b6e]" : "border-[#dcd9d0] bg-[#fcfbf9] text-[#425466]"}`}
-                              >
-                                <span className="font-semibold">{product.company}{product.status === "Provisional" && <small className="mt-0.5 block text-[11px] font-medium">Provisional</small>}</span>
-                                <strong className="shrink-0 tabular-nums">{money(product.priceKobo)}</strong>
-                              </button>
-                            ))}
-                          </div>
-                        ) : (
-                          <p className="mt-2 text-sm text-[#9a4b21]">This product has no usable price in the catalogue yet. Add its price in Products.</p>
-                        )}
+                        <p className={label}>Unit price</p>
+                        <p className="mt-2 rounded-xl border border-[#dcd9d0] bg-[#fcfbf9] px-4 py-3 text-lg font-bold tabular-nums text-[#0f3b6e]">{money(selected.priceKobo)}{selected.status === "Provisional" && <small className="ml-2 text-xs font-medium text-[#a85e10]">Provisional</small>}</p>
                       </div>
                     )}
                     <div>

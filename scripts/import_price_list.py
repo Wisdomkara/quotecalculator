@@ -55,12 +55,22 @@ def main(source, target):
             "Top Choice Nigeria Short": row[5],
             "Foreign": row[6],
         })
+        if isinstance(row[4], (int, float)) and isinstance(row[5], (int, float)):
+            nigeria_estimate = round(((row[4] + row[5]) / 2) / 500) * 500
+            append_prices(output, "PVC", "Pipes", "PVC", row[2], "PVC Pipe", {
+                "Nigeria": nigeria_estimate,
+            }, "Provisional", "Estimated Nigeria price; replace with a confirmed amount")
     for row in list(workbook["PVC Fittings"].values)[1:]:
         if row[1] != "Fittings":
             continue
         append_prices(output, "PVC", "Fittings", "PVC", row[2], row[3], {
             "Nigeria": row[4], "Foreign": row[5],
         }, "From notes", row[6] or "")
+        if isinstance(row[4], (int, float)) and isinstance(row[5], (int, float)):
+            top_choice_estimate = round(((row[4] + row[5]) / 2) / 100) * 100
+            append_prices(output, "PVC", "Fittings", "PVC", row[2], row[3], {
+                "Top Choice": top_choice_estimate,
+            }, "Provisional", "Estimated Top Choice price; replace with a confirmed amount")
     unique = {}
     for product in output:
         identity = tuple(product[field].casefold() for field in ("category", "section", "type", "size", "name", "company"))
