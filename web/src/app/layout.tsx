@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import ServiceWorker from "./service-worker";
 import { ThemeProvider } from "./theme-provider";
+import { InstallProvider } from "./install-prompt";
 
 export const metadata: Metadata = {
   applicationName: "Crystal Water Quotation Maker",
@@ -33,8 +34,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en" suppressHydrationWarning>
       <body>
         <ThemeProvider>
-          <ServiceWorker />
-          {children}
+          <InstallProvider>
+            <ServiceWorker />
+            {children}
+          </InstallProvider>
         </ThemeProvider>
       </body>
     </html>
