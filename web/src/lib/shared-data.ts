@@ -155,7 +155,7 @@ async function applyStartingPrices(catalog: Product[]) {
 export async function saveProductVariants(catalog: Product[], base: Omit<Product, "id" | "company" | "priceKobo">, prices: Record<string, number>) {
   const prior = catalog.filter((product) => identity(product) === identity(base));
   const next = Object.entries(prices).map(([company, priceKobo]) => ({
-    ...base, id: prior.find((product) => product.company === company)?.id || crypto.randomUUID(),
+    ...base, id: prior.find((product) => product.company.trim().toLowerCase() === company.trim().toLowerCase())?.id || crypto.randomUUID(),
     company, priceKobo, status: "Owner entered", note: "",
   }));
   const { error } = await client().from("products").upsert(next.map(toProductRow), { onConflict: "id" });

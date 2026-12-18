@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { makeQuotePdf } from "@/lib/quote-pdf";
-import ProductWizard, { WizardAnswers } from "./product-wizard";
+import ProductWizard, { WizardSavePayload } from "./product-wizard";
 import { formatCompany, identity, Product } from "@/lib/product";
 import { ApprovedRole, changeProductPrice, Charge, importProducts, Item, loadApproval, loadSharedData, removeProductVariants, removeQuotes, saveProductVariants, saveQuote, SavedQuote } from "@/lib/shared-data";
 import { downloadExcelTemplate, EXCEL_TEMPLATE_HEADERS, ExcelParseResult, parseExcelProducts } from "@/lib/excel-import";
@@ -293,22 +293,29 @@ export default function Home() {
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not update price."); }
     finally { setSaving(false); }
   }
-  async function saveWizard(answers: WizardAnswers, prices: Record<string, number>) {
+  async function saveWizard(payload: WizardSavePayload) {
     if (saving) return;
-    const base = {
-      category: answers.group,
-      section: answers.group === "General" ? "" : answers.section,
-      type: answers.group === "General" ? answers.name : answers.group === "PVC" ? "PVC" : answers.type,
-      size: answers.size,
-      name: answers.group === "General" ? answers.name : answers.section === "Pipes" ? (answers.group === "PVC" ? "PVC Pipe" : "Pipe") : answers.name,
-    };
     setSaving(true);
     try {
-      const next = await saveProductVariants(catalog, base, prices);
-      setCatalog(next);
-      setProductCategory(answers.group === "General" ? "General" : answers.section);
+      let nextCatalog = catalog;
+      for (const entry of payload.entries) {
+        const base = {
+          category: payload.group,
+          section: payload.group === "General" ? "" : payload.section,
+          type: payload.type,
+          size: entry.size,
+          name: payload.name,
+        };
+        nextCatalog = await saveProductVariants(nextCatalog, base, entry.prices);
+      }
+      setCatalog(nextCatalog);
+      setProductCategory(payload.group === "General" ? "General" : payload.section);
       setProductMode("choose");
-      setNotice("Product saved for everyone");
+      setNotice(
+        payload.entries.length > 1
+          ? `Saved ${payload.entries.length} sizes for everyone`
+          : "Product saved for everyone",
+      );
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not save product."); }
     finally { setSaving(false); }
   }
@@ -629,12 +636,18 @@ export default function Home() {
                       <div className="sm:col-span-2">
                         <p className={label}>Company</p>
                         <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3" role="group" aria-label="Company">
-                          {(category === "PVC" ? ["Top-Choice", "Nigeria", "Foreign"] : ["Sanica", "Formul", "China", "Unspecified"])
-                            .filter((value) => availableCompanies.includes(value)).map((value) => (
+                          {(() => {
+                            const preferred = category === "PVC" ? ["Top-Choice", "Nigeria", "Foreign"] : ["Sanica", "Formul", "China"];
+                            const ordered = [
+                              ...preferred.filter((value) => availableCompanies.includes(value)),
+                              ...availableCompanies.filter((value) => !preferred.includes(value)).sort((a, b) => a.localeCompare(b)),
+                            ];
+                            return ordered.map((value) => (
                               <button key={value} type="button" aria-pressed={company === value} onClick={() => { setCompany(value); setLength(""); setSize(""); setProductName(""); }} className={`tap min-h-12 rounded-xl border px-3 py-2 text-sm font-semibold ${company === value ? "border-[#0f3b6e] bg-[#edf4fb] text-[#0f3b6e]" : "border-[#dcd9d0] bg-[#fcfbf9] text-[#425466]"}`}>
                                 {value}
                               </button>
-                            ))}
+                            ));
+                          })()}
                         </div>
                       </div>
                     )}
