@@ -2,6 +2,8 @@
 
 import { FormEvent, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { BorderBeam } from "@/components/ui/border-beam";
+import { ThemeToggle } from "./theme-provider";
 
 export default function SignIn() {
   const [email, setEmail] = useState("");
@@ -23,8 +25,12 @@ export default function SignIn() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center px-4 py-10 text-[#16263a]">
-      <div className="arch-card panel-enter w-full max-w-md overflow-hidden rounded-3xl">
+    <main className="relative flex min-h-screen items-center justify-center px-4 py-10 text-[#16263a]">
+      <div className="fixed right-4 top-4 z-20">
+        <ThemeToggle variant="header" />
+      </div>
+      <BorderBeam size="md" colorVariant="colorful" borderRadius={24} className="block w-full max-w-md">
+        <div className="arch-card panel-enter w-full overflow-hidden rounded-3xl">
         <div className="brand-rule w-full" aria-hidden="true" />
         <div className="p-7 sm:p-9">
           <div className="mb-7 flex items-center gap-3">
@@ -67,6 +73,7 @@ export default function SignIn() {
           {error && <p role="alert" className="panel-enter mt-5 rounded-xl border border-[#f5ccc4] bg-[#fff2ef] px-4 py-3 text-sm text-[#b93218]">{error}</p>}
         </div>
       </div>
+      </BorderBeam>
     </main>
   );
 }

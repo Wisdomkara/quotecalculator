@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import ServiceWorker from "./service-worker";
+import { ThemeProvider } from "./theme-provider";
 
 export const metadata: Metadata = {
   applicationName: "Crystal Water Quotation Maker",
@@ -28,5 +29,14 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en"><body><ServiceWorker />{children}</body></html>;
+  return (
+    <html lang="en" suppressHydrationWarning>
+      <body>
+        <ThemeProvider>
+          <ServiceWorker />
+          {children}
+        </ThemeProvider>
+      </body>
+    </html>
+  );
 }

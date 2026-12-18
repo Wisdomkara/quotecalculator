@@ -9,7 +9,9 @@ import { downloadExcelTemplate, EXCEL_TEMPLATE_HEADERS, ExcelParseResult, parseE
 import { supabase } from "@/lib/supabase";
 import SignIn from "./sign-in";
 import InstallAppButton from "./install-prompt";
+import { ThemeToggle } from "./theme-provider";
 import { AiLoader } from "@/components/ui/ai-loader";
+import { BorderBeam } from "@/components/ui/border-beam";
 
 const categories = ["Pipes", "Fittings", "General"];
 const productSection = (product: Product) => product.category === "General" ? "General" : product.section || "";
@@ -374,30 +376,30 @@ export default function Home() {
   const isHistoryActive = tab === "history";
 
   const activePill = "bg-[#e04826] text-white shadow-[0_6px_18px_rgba(224,72,38,0.28)]";
-  const idlePill = "text-[#425466] hover:bg-[#efede7] hover:text-[#0f3b6e]";
 
   if (authStatus === "loading") return <AiLoader text="Loading" />;
   if (authStatus === "ready" && !ready) return <AiLoader text="Loading" />;
   if (authStatus === "signed-out") return <SignIn />;
-  if (authStatus === "denied") return <main className="grid min-h-screen place-items-center px-4 text-[#16263a]"><div className={`${card} panel-enter max-w-md text-center`}><h1 className="text-xl font-bold text-[#0f3b6e]">Access not approved</h1><p className="mt-3 text-sm text-[#5c6a78]">{authEmail} is not on the approved list. Ask the owner to add this email in Supabase.</p><button type="button" onClick={() => void supabase?.auth.signOut()} className="tap mt-6 min-h-12 rounded-xl bg-[#0f3b6e] px-6 text-sm font-bold text-white">Use another email</button></div></main>;
-  if (authStatus === "error") return <main className="grid min-h-screen place-items-center px-4 text-[#16263a]"><div className={`${card} panel-enter max-w-md text-center`}><h1 className="text-xl font-bold text-[#0f3b6e]">Could not open the workspace</h1><p className="mt-3 break-words text-sm text-[#5c6a78]">{authError}</p><button type="button" onClick={() => window.location.reload()} className="tap mt-6 min-h-12 rounded-xl bg-[#0f3b6e] px-6 text-sm font-bold text-white">Try again</button></div></main>;
+  if (authStatus === "denied") return <main className="grid min-h-screen place-items-center px-4 text-[#16263a]"><BorderBeam size="md" colorVariant="colorful" borderRadius={16} className="block w-full max-w-md"><div className={`${card} panel-enter text-center`}><h1 className="text-xl font-bold text-[#0f3b6e]">Access not approved</h1><p className="mt-3 text-sm text-[#5c6a78]">{authEmail} is not on the approved list. Ask the owner to add this email in Supabase.</p><button type="button" onClick={() => void supabase?.auth.signOut()} className="tap mt-6 min-h-12 rounded-xl bg-[#0f3b6e] px-6 text-sm font-bold text-white">Use another email</button></div></BorderBeam></main>;
+  if (authStatus === "error") return <main className="grid min-h-screen place-items-center px-4 text-[#16263a]"><BorderBeam size="md" colorVariant="colorful" borderRadius={16} className="block w-full max-w-md"><div className={`${card} panel-enter text-center`}><h1 className="text-xl font-bold text-[#0f3b6e]">Could not open the workspace</h1><p className="mt-3 break-words text-sm text-[#5c6a78]">{authError}</p><button type="button" onClick={() => window.location.reload()} className="tap mt-6 min-h-12 rounded-xl bg-[#0f3b6e] px-6 text-sm font-bold text-white">Try again</button></div></BorderBeam></main>;
 
   return (
     <div className="min-h-screen text-[#16263a]">
-      {/* Animated Glassmorphism Sidebar Drawer (Mobile & Quick Access) */}
+      {/* Mobile Sidebar Backdrop */}
       <div
         aria-hidden={!sidebarOpen}
         onClick={() => setSidebarOpen(false)}
-        className={`fixed inset-0 z-40 bg-[#0f2238]/35 backdrop-blur-[3px] transition-opacity duration-300 ease-out ${sidebarOpen ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"}`}
+        className={`fixed inset-0 z-40 bg-[#0f2238]/35 backdrop-blur-[3px] transition-opacity duration-300 ease-out lg:hidden ${sidebarOpen ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"}`}
       />
+      {/* Persistent Desktop Sidebar / Animated Mobile Glassmorphism Drawer */}
       <aside
-        role="dialog"
-        aria-modal={sidebarOpen}
+        role={sidebarOpen ? "dialog" : undefined}
+        aria-modal={sidebarOpen || undefined}
         aria-label="Product and quote menu"
-        className={`glass-sidebar fixed inset-y-0 left-0 z-50 flex w-[min(84vw,310px)] flex-col overflow-y-auto p-5 transition-transform duration-300 ease-out motion-reduce:transition-none ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}`}
+        className={`glass-sidebar fixed inset-y-0 left-0 z-50 flex w-[min(84vw,310px)] flex-col overflow-y-auto p-5 transition-transform duration-300 ease-out motion-reduce:transition-none lg:z-30 lg:w-72 lg:translate-x-0 lg:border-r lg:border-[#e3e1da] lg:bg-white/92 lg:shadow-none ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}`}
       >
         <div className="mb-6 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
+          <button type="button" onClick={() => goToTab("home")} className="tap flex items-center gap-2.5 text-left">
             <span className="grid size-9 place-items-center rounded-xl bg-[#0f3b6e] text-white shadow-sm">
               <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" /></svg>
             </span>
@@ -405,8 +407,8 @@ export default function Home() {
               <strong className="block text-sm font-bold leading-tight text-[#0f3b6e]">Crystal Water</strong>
               <span className="text-[11px] font-semibold text-[#5c6a78]">Quotation Maker</span>
             </div>
-          </div>
-          <button type="button" aria-label="Close menu" onClick={() => setSidebarOpen(false)} className="tap grid size-10 place-items-center rounded-xl border border-[#dcd9d0] bg-white/75 text-lg text-[#425466] hover:bg-white">×</button>
+          </button>
+          <button type="button" aria-label="Close menu" onClick={() => setSidebarOpen(false)} className="tap grid size-10 place-items-center rounded-xl border border-[#dcd9d0] bg-white/75 text-lg text-[#425466] hover:bg-white lg:hidden">×</button>
         </div>
 
         <nav className="grid gap-1.5" aria-label="Sidebar navigation">
@@ -452,6 +454,7 @@ export default function Home() {
         </button>
 
         <div className="mt-auto space-y-2.5 border-t border-[#e3e1da]/80 pt-5">
+          <ThemeToggle variant="sidebar" />
           <InstallAppButton variant="sidebar" />
           <p className="truncate text-xs font-semibold text-[#5c6a78]">{authRole} · {authEmail}</p>
           <button type="button" onClick={() => void supabase?.auth.signOut()} className="tap min-h-10 w-full rounded-xl border border-[#dcd9d0] bg-white/75 text-xs font-bold text-[#425466] hover:bg-white">
@@ -460,59 +463,50 @@ export default function Home() {
         </div>
       </aside>
 
-      {/* Top Architectural Navigation Bar */}
-      <header className="sticky top-0 z-30 bg-white/92 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              aria-label="Open menu"
-              aria-expanded={sidebarOpen}
-              onClick={() => setSidebarOpen(true)}
-              className="tap grid size-10 place-items-center rounded-xl border border-[#e3e1da] bg-[#faf9f6] text-lg text-[#0f3b6e] hover:bg-[#f1f0ea]"
-            >
-              ☰
-            </button>
-            <button type="button" onClick={() => goToTab("home")} className="tap flex items-center gap-2.5 text-left">
-              <span className="grid size-9 place-items-center rounded-xl bg-[#0f3b6e] text-white shadow-xs">
-                <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" /></svg>
+      {/* Main Content Shell (offset for always-open desktop sidebar) */}
+      <div className="lg:pl-72">
+        {/* Top Architectural Navigation Bar */}
+        <header className="sticky top-0 z-20 bg-white/92 backdrop-blur-md">
+          <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                aria-label="Open menu"
+                aria-expanded={sidebarOpen}
+                onClick={() => setSidebarOpen(true)}
+                className="tap grid size-10 place-items-center rounded-xl border border-[#e3e1da] bg-[#faf9f6] text-lg text-[#0f3b6e] hover:bg-[#f1f0ea] lg:hidden"
+              >
+                ☰
+              </button>
+              <button type="button" onClick={() => goToTab("home")} className="tap flex items-center gap-2.5 text-left lg:hidden">
+                <span className="grid size-9 place-items-center rounded-xl bg-[#0f3b6e] text-white shadow-xs">
+                  <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" /></svg>
+                </span>
+                <span className="leading-tight">
+                  <strong className="block text-sm font-bold tracking-tight text-[#0f3b6e] sm:text-base">Crystal Water</strong>
+                  <span className="hidden text-[11px] font-semibold text-[#6d7b89] sm:block">Quotation Maker</span>
+                </span>
+              </button>
+              <span className="hidden text-xs font-bold uppercase tracking-[.14em] text-[#5c6a78] lg:inline">
+                {tab === "home" ? "Workspace" : tab === "quote" ? "Make Quote" : tab === "history" ? "Quotation History" : productMode === "upload" ? "Upload Excel" : productMode === "wizard" ? "Add New Product" : "Products"}
               </span>
-              <span className="leading-tight">
-                <strong className="block text-sm font-bold tracking-tight text-[#0f3b6e] sm:text-base">Crystal Water</strong>
-                <span className="hidden text-[11px] font-semibold text-[#6d7b89] sm:block">Quotation Maker</span>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <ThemeToggle variant="header" />
+              <InstallAppButton variant="header" />
+              <span className="hidden max-w-48 truncate rounded-full border border-[#e3e1da] bg-[#faf9f6] px-3 py-1.5 text-xs font-semibold text-[#5c6a78] md:block">
+                {authRole} · {authEmail}
               </span>
-            </button>
+              <button type="button" onClick={() => void supabase?.auth.signOut()} className="tap min-h-9 rounded-xl border border-[#e3e1da] bg-white px-3 text-xs font-bold text-[#425466] hover:border-[#0f3b6e] hover:text-[#0f3b6e]">
+                Sign out
+              </button>
+            </div>
           </div>
+          <div className="brand-rule w-full" aria-hidden="true" />
+        </header>
 
-          <nav aria-label="Primary navigation" className="hidden items-center gap-1 rounded-full border border-[#e3e1da] bg-[#f7f6f2] p-1 lg:flex">
-            <button type="button" onClick={() => goToTab("quote")} className={`tap rounded-full px-4 py-2 text-xs font-bold ${isQuoteActive ? activePill : idlePill}`}>
-              Make Quote
-            </button>
-            <button type="button" onClick={() => goToTab("products", "category")} className={`tap rounded-full px-4 py-2 text-xs font-bold ${isProductsActive ? activePill : idlePill}`}>
-              Products
-            </button>
-            <button type="button" onClick={() => goToTab("products", "upload")} className={`tap rounded-full px-4 py-2 text-xs font-bold ${isUploadActive ? activePill : idlePill}`}>
-              Upload Excel
-            </button>
-            <button type="button" onClick={() => goToTab("history")} className={`tap rounded-full px-4 py-2 text-xs font-bold ${isHistoryActive ? activePill : idlePill}`}>
-              History
-            </button>
-          </nav>
-
-          <div className="flex items-center gap-2.5">
-            <InstallAppButton variant="header" />
-            <span className="hidden max-w-44 truncate rounded-full border border-[#e3e1da] bg-[#faf9f6] px-3 py-1.5 text-xs font-semibold text-[#5c6a78] md:block">
-              {authRole} · {authEmail}
-            </span>
-            <button type="button" onClick={() => void supabase?.auth.signOut()} className="tap min-h-9 rounded-xl border border-[#e3e1da] bg-white px-3 text-xs font-bold text-[#425466] hover:border-[#0f3b6e] hover:text-[#0f3b6e]">
-              Sign out
-            </button>
-          </div>
-        </div>
-        <div className="brand-rule w-full" aria-hidden="true" />
-      </header>
-
-      <main className="mx-auto max-w-6xl px-4 pb-44 pt-6 sm:px-6 lg:pb-16 lg:pt-9">
+        <main className="mx-auto max-w-6xl px-4 pb-44 pt-6 sm:px-6 lg:px-8 lg:pb-16 lg:pt-9">
         <div key={`${tab}-${productMode}`} className="panel-enter">
           <div className="mb-6 lg:mb-8">
             {tab !== "home" && (
@@ -532,37 +526,44 @@ export default function Home() {
 
           {tab === "home" && (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <button type="button" onClick={() => goToTab("quote")} className="tap group flex min-h-44 flex-col justify-between rounded-2xl bg-[#0f3b6e] p-6 text-left text-white shadow-[0_14px_32px_rgba(15,59,110,0.2)] hover:-translate-y-0.5 hover:bg-[#0c315c]">
-                <span className="text-[11px] font-bold uppercase tracking-[.16em] text-[#ffd2c6]">Customer quotation</span>
-                <span>
-                  <strong className="block text-2xl">Make a quote</strong>
-                  <small className="mt-1.5 block text-sm text-[#d4e1f0]">Choose materials and export Crystal Water PDF</small>
-                </span>
-                <span className="self-end text-2xl transition-transform duration-200 group-hover:translate-x-1">→</span>
-              </button>
-              <button type="button" onClick={() => goToTab("products", "wizard")} className="tap group arch-card flex min-h-44 flex-col justify-between rounded-2xl p-6 text-left text-[#0f3b6e] hover:-translate-y-0.5 hover:border-[#0f3b6e]">
-                <span className="text-[11px] font-bold uppercase tracking-[.16em] text-[#e04826]">Manual entry</span>
-                <span>
-                  <strong className="block text-2xl">Add New Product</strong>
-                  <small className="mt-1.5 block text-sm text-[#5c6a78]">Answer one question at a time</small>
-                </span>
-                <span className="self-end text-2xl text-[#e04826] transition-transform duration-200 group-hover:translate-x-1">→</span>
-              </button>
-              <button type="button" onClick={() => goToTab("products", "upload")} className="tap group arch-card flex min-h-44 flex-col justify-between rounded-2xl p-6 text-left text-[#0f3b6e] hover:-translate-y-0.5 hover:border-[#0f3b6e] sm:col-span-2 lg:col-span-1">
-                <span className="text-[11px] font-bold uppercase tracking-[.16em] text-[#5c6a78]">Bulk import</span>
-                <span>
-                  <strong className="block text-2xl">Upload Excel</strong>
-                  <small className="mt-1.5 block text-sm text-[#5c6a78]">Import .xlsx / .csv directly to Supabase</small>
-                </span>
-                <span className="self-end text-2xl text-[#0f3b6e] transition-transform duration-200 group-hover:translate-x-1">→</span>
-              </button>
+              <BorderBeam size="md" colorVariant="colorful" theme="dark" borderRadius={16} className="block h-full w-full">
+                <button type="button" onClick={() => goToTab("quote")} className="tap group flex h-full min-h-44 w-full flex-col justify-between rounded-2xl bg-[#0f3b6e] p-6 text-left text-white shadow-[0_14px_32px_rgba(15,59,110,0.2)] hover:-translate-y-0.5 hover:bg-[#0c315c]">
+                  <span className="text-[11px] font-bold uppercase tracking-[.16em] text-[#ffd2c6]">Customer quotation</span>
+                  <span>
+                    <strong className="block text-2xl">Make a quote</strong>
+                    <small className="mt-1.5 block text-sm text-[#d4e1f0]">Choose materials and export Crystal Water PDF</small>
+                  </span>
+                  <span className="self-end text-2xl transition-transform duration-200 group-hover:translate-x-1">→</span>
+                </button>
+              </BorderBeam>
+              <BorderBeam size="md" colorVariant="colorful" borderRadius={16} className="block h-full w-full">
+                <button type="button" onClick={() => goToTab("products", "wizard")} className="tap group arch-card flex h-full min-h-44 w-full flex-col justify-between rounded-2xl p-6 text-left text-[#0f3b6e] hover:-translate-y-0.5 hover:border-[#0f3b6e]">
+                  <span className="text-[11px] font-bold uppercase tracking-[.16em] text-[#e04826]">Manual entry</span>
+                  <span>
+                    <strong className="block text-2xl">Add New Product</strong>
+                    <small className="mt-1.5 block text-sm text-[#5c6a78]">Answer one question at a time</small>
+                  </span>
+                  <span className="self-end text-2xl text-[#e04826] transition-transform duration-200 group-hover:translate-x-1">→</span>
+                </button>
+              </BorderBeam>
+              <BorderBeam size="md" colorVariant="colorful" borderRadius={16} className="block h-full w-full sm:col-span-2 lg:col-span-1">
+                <button type="button" onClick={() => goToTab("products", "upload")} className="tap group arch-card flex h-full min-h-44 w-full flex-col justify-between rounded-2xl p-6 text-left text-[#0f3b6e] hover:-translate-y-0.5 hover:border-[#0f3b6e]">
+                  <span className="text-[11px] font-bold uppercase tracking-[.16em] text-[#5c6a78]">Bulk import</span>
+                  <span>
+                    <strong className="block text-2xl">Upload Excel</strong>
+                    <small className="mt-1.5 block text-sm text-[#5c6a78]">Import .xlsx / .csv directly to Supabase</small>
+                  </span>
+                  <span className="self-end text-2xl text-[#0f3b6e] transition-transform duration-200 group-hover:translate-x-1">→</span>
+                </button>
+              </BorderBeam>
             </div>
           )}
 
-          <div className={`${tab === "quote" ? "grid" : "hidden"} gap-6 lg:grid-cols-[minmax(0,1.08fr)_minmax(350px,.92fr)] lg:items-start`}>
+          <div className={`${tab === "quote" ? "grid" : "hidden"} gap-6 xl:grid-cols-[minmax(0,1.08fr)_minmax(340px,.92fr)] xl:items-start`}>
             <div className="space-y-6">
               <section aria-labelledby="items-heading">
-                <div className={card}>
+                <BorderBeam size="md" colorVariant="colorful" borderRadius={16} className="block w-full">
+                  <div className={card}>
                   <div className="mb-5 flex items-center justify-between gap-3">
                     <h2 id="items-heading" className="text-lg font-bold text-[#0f3b6e]">1 · Add Material</h2>
                     <span className="rounded-full bg-[#f4f2ec] px-3 py-1 text-xs font-bold text-[#5c6a78]">{items.length} {items.length === 1 ? "item" : "items"}</span>
@@ -693,8 +694,10 @@ export default function Home() {
                     + Add to quote
                   </button>
                 </div>
+                </BorderBeam>
 
-                <div className={`${card} mt-5`}>
+                <BorderBeam size="md" colorVariant="colorful" borderRadius={16} className="mt-5 block w-full">
+                  <div className={card}>
                   <div className="flex items-center justify-between gap-3">
                     <h3 className="font-bold text-[#0f3b6e]">Items in this quote</h3>
                     <strong className="text-sm tabular-nums text-[#0f3b6e]">{money(materialsTotal)}</strong>
@@ -737,10 +740,12 @@ export default function Home() {
                     </div>
                   </div>
                 </div>
+                </BorderBeam>
               </section>
 
               <section aria-labelledby="customer-heading">
-                <div className={card}>
+                <BorderBeam size="md" colorVariant="colorful" borderRadius={16} className="block w-full">
+                  <div className={card}>
                   <h2 id="customer-heading" className="text-lg font-bold text-[#0f3b6e]">2 · Customer &amp; Charges</h2>
                   <p className="mt-1 text-xs text-[#6d7b89]">Enter the customer name that should appear on the Crystal Water PDF.</p>
                   <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -779,12 +784,14 @@ export default function Home() {
                     )}
                   </div>
                 </div>
+                </BorderBeam>
               </section>
             </div>
 
             {/* Live Letterhead-Style Quotation Sheet */}
-            <section id="review-heading" aria-labelledby="sheet-title" className="scroll-mt-24 lg:sticky lg:top-24">
-              <div className="arch-card overflow-hidden rounded-2xl">
+            <section id="review-heading" aria-labelledby="sheet-title" className="scroll-mt-24 xl:sticky xl:top-24">
+              <BorderBeam size="md" colorVariant="colorful" borderRadius={16} className="block w-full">
+                <div className="arch-card overflow-hidden rounded-2xl">
                 <div className="brand-rule w-full" aria-hidden="true" />
                 <div className="border-b border-[#eceae4] bg-[#fcfbf9] px-5 py-5 sm:px-6">
                   <div className="flex items-baseline justify-between gap-2">
@@ -846,6 +853,7 @@ export default function Home() {
                   <p className="mt-2 text-center text-xs text-[#7b8894]">Uses the Crystal Water letterhead. Saves to History and starts a blank quote.</p>
                 </div>
               </div>
+              </BorderBeam>
               <p className="mt-3 text-center text-xs text-[#7b8894]">Draft saves on this device. Products and history sync via Supabase.</p>
             </section>
           </div>
@@ -860,24 +868,26 @@ export default function Home() {
               )}
               <div className="mt-4 space-y-3">
                 {history.filter((quote) => quote.customer.toLowerCase().includes(historySearch.toLowerCase())).map((quote) => (
-                  <article key={quote.id} className={`${card} overflow-hidden`}>
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <h2 className="font-bold text-[#0f3b6e]">{quote.customer}</h2>
-                        <p className="mt-1 text-xs text-[#6d7b89]">{new Date(quote.savedAt).toLocaleDateString("en-NG")} · {quote.items.length} items</p>
+                  <BorderBeam key={quote.id} size="md" colorVariant="colorful" borderRadius={16} className="block w-full">
+                    <article className={`${card} overflow-hidden`}>
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <h2 className="font-bold text-[#0f3b6e]">{quote.customer}</h2>
+                          <p className="mt-1 text-xs text-[#6d7b89]">{new Date(quote.savedAt).toLocaleDateString("en-NG")} · {quote.items.length} items</p>
+                        </div>
+                        <strong className="text-base tabular-nums text-[#0f3b6e]">
+                          {money(quote.items.reduce((sum, item) => sum + item.product.priceKobo * item.quantity, 0) + quote.charges.reduce((sum, charge) => sum + charge.amountKobo, 0))}
+                        </strong>
                       </div>
-                      <strong className="text-base tabular-nums text-[#0f3b6e]">
-                        {money(quote.items.reduce((sum, item) => sum + item.product.priceKobo * item.quantity, 0) + quote.charges.reduce((sum, charge) => sum + charge.amountKobo, 0))}
-                      </strong>
-                    </div>
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      <button type="button" onClick={() => downloadSavedPdf(quote)} className="tap min-h-10 rounded-xl bg-[#0f3b6e] px-4 text-xs font-bold text-white hover:bg-[#0c2f59]">Download PDF</button>
-                      <button type="button" onClick={() => copyQuote(quote)} className="tap min-h-10 rounded-xl border border-[#0f3b6e] px-4 text-xs font-bold text-[#0f3b6e] hover:bg-[#f1f5fa]">Copy to new quote</button>
-                      <button type="button" onClick={() => { if (window.confirm(`Clear the saved quote for ${quote.customer}?`)) void clearSavedQuotes([quote.id]); }} className="tap min-h-10 rounded-xl px-3 text-xs font-semibold text-[#c82829] hover:bg-[#fff1ed]">Clear</button>
-                    </div>
-                  </article>
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        <button type="button" onClick={() => downloadSavedPdf(quote)} className="tap min-h-10 rounded-xl bg-[#0f3b6e] px-4 text-xs font-bold text-white hover:bg-[#0c2f59]">Download PDF</button>
+                        <button type="button" onClick={() => copyQuote(quote)} className="tap min-h-10 rounded-xl border border-[#0f3b6e] px-4 text-xs font-bold text-[#0f3b6e] hover:bg-[#f1f5fa]">Copy to new quote</button>
+                        <button type="button" onClick={() => { if (window.confirm(`Clear the saved quote for ${quote.customer}?`)) void clearSavedQuotes([quote.id]); }} className="tap min-h-10 rounded-xl px-3 text-xs font-semibold text-[#c82829] hover:bg-[#fff1ed]">Clear</button>
+                      </div>
+                    </article>
+                  </BorderBeam>
                 ))}
-                {history.length === 0 && <p className={`${card} text-center text-sm text-[#7b8894]`}>Saved quotations will appear here.</p>}
+                {history.length === 0 && <BorderBeam size="md" colorVariant="colorful" borderRadius={16} className="block w-full"><p className={`${card} text-center text-sm text-[#7b8894]`}>Saved quotations will appear here.</p></BorderBeam>}
               </div>
             </section>
           )}
@@ -895,25 +905,27 @@ export default function Home() {
                   <h2 className="mb-3 text-sm font-bold uppercase tracking-[.12em] text-[#6d7b89]">Browse the price list</h2>
                   <div className="grid gap-3 sm:grid-cols-3">
                     {categories.map((value) => (
-                      <button
-                        key={value}
-                        type="button"
-                        onClick={() => { setProductCategory(value); setProductSearch(""); setProductMode("choose"); }}
-                        className="tap group arch-card flex min-h-32 flex-col justify-between rounded-2xl p-5 text-left hover:-translate-y-0.5 hover:border-[#0f3b6e]"
-                      >
-                        <strong className="text-xl text-[#0f3b6e]">{value}</strong>
-                        <span className="flex items-center justify-between text-sm text-[#5c6a78]">
-                          <span><strong className="tabular-nums text-[#16263a]">{new Set(catalog.filter((product) => productSection(product) === value).map(identity)).size}</strong> products</span>
-                          <span className="text-[#e04826] transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true">→</span>
-                        </span>
-                      </button>
+                      <BorderBeam key={value} size="md" colorVariant="colorful" borderRadius={16} className="block h-full w-full">
+                        <button
+                          type="button"
+                          onClick={() => { setProductCategory(value); setProductSearch(""); setProductMode("choose"); }}
+                          className="tap group arch-card flex h-full min-h-32 w-full flex-col justify-between rounded-2xl p-5 text-left hover:-translate-y-0.5 hover:border-[#0f3b6e]"
+                        >
+                          <strong className="text-xl text-[#0f3b6e]">{value}</strong>
+                          <span className="flex items-center justify-between text-sm text-[#5c6a78]">
+                            <span><strong className="tabular-nums text-[#16263a]">{new Set(catalog.filter((product) => productSection(product) === value).map(identity)).size}</strong> products</span>
+                            <span className="text-[#e04826] transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true">→</span>
+                          </span>
+                        </button>
+                      </BorderBeam>
                     ))}
                   </div>
                 </>
               )}
 
               {productMode === "upload" && (
-                <div className={card}>
+                <BorderBeam size="md" colorVariant="colorful" borderRadius={16} className="block w-full">
+                  <div className={card}>
                   <button type="button" onClick={() => setProductMode("category")} className="tap mb-4 min-h-9 rounded-lg px-2 text-xs font-bold text-[#0f3b6e] hover:bg-[#f1f5fa]">← Back to products</button>
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
@@ -945,6 +957,7 @@ export default function Home() {
                   {uploadStatus.kind === "done" && <p role="status" className="panel-enter mt-3 rounded-xl border border-[#c9e5d3] bg-[#edf8f1] px-4 py-3 text-sm text-[#245c3c]">{uploadStatus.message}</p>}
                   {uploadStatus.kind === "error" && <p role="alert" className="panel-enter mt-3 rounded-xl border border-[#f5ccc4] bg-[#fff2ef] px-4 py-3 text-sm text-[#b93218]">{uploadStatus.message}</p>}
                 </div>
+                </BorderBeam>
               )}
 
               {productMode === "choose" && (
@@ -962,40 +975,42 @@ export default function Home() {
                     {productRows.map(([key, variants]) => {
                       const first = variants[0];
                       return (
-                        <article key={key} className={card}>
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="min-w-0">
-                              <strong className="block text-sm text-[#0f3b6e]">{first.name}</strong>
-                              <p className="mt-0.5 text-xs text-[#6d7b89]">{first.section ? `${first.section} · ` : ""}{first.type} · {first.size}</p>
-                              {variants.some((product) => product.status === "Provisional") && <p className="mt-2 inline-block rounded-full bg-[#fff5e6] px-2.5 py-0.5 text-[11px] font-bold text-[#a85e10]">Provisional price — tap Edit to change</p>}
-                            </div>
-                            <button type="button" onClick={() => void removeProduct(key, variants)} className="tap min-h-9 shrink-0 rounded-lg px-2.5 text-xs font-bold text-[#c82829] hover:bg-[#fff1ed]">Remove</button>
-                          </div>
-                          <div className="mt-3 grid gap-2">
-                            {variants.filter((product) => product.priceKobo > 0).map((product) => (
-                              <div key={product.id} className="flex items-center justify-between gap-3 border-t border-[#eceae4] pt-2 text-sm">
-                                <span className="text-[#425466]">{formatCompany(product.company)}</span>
-                                <span className="flex items-center gap-2">
-                                  <strong className="tabular-nums text-[#0f3b6e]">{money(product.priceKobo)}</strong>
-                                  <button type="button" onClick={() => { setEditingId(product.id); setPriceDraft(String(product.priceKobo / 100)); }} className="tap min-h-9 rounded-lg px-2.5 text-xs font-bold text-[#e04826] hover:bg-[#fff1ed]">Edit</button>
-                                </span>
+                        <BorderBeam key={key} size="md" colorVariant="colorful" borderRadius={16} className="block w-full">
+                          <article className={card}>
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0">
+                                <strong className="block text-sm text-[#0f3b6e]">{first.name}</strong>
+                                <p className="mt-0.5 text-xs text-[#6d7b89]">{first.section ? `${first.section} · ` : ""}{first.type} · {first.size}</p>
+                                {variants.some((product) => product.status === "Provisional") && <p className="mt-2 inline-block rounded-full bg-[#fff5e6] px-2.5 py-0.5 text-[11px] font-bold text-[#a85e10]">Provisional price — tap Edit to change</p>}
                               </div>
-                            ))}
-                            {variants.every((product) => product.priceKobo === 0) && (
-                              <span className="mt-1 inline-block w-fit rounded-full bg-[#fff5e6] px-3 py-1 text-xs font-bold text-[#a85e10]">Price needed</span>
-                            )}
-                          </div>
-                          {variants.some((product) => product.id === editingId) && (
-                            <div className="panel-enter mt-4 flex gap-2">
-                              <label className="sr-only" htmlFor="price-edit">New price</label>
-                              <input id="price-edit" className={`${field} mt-0`} inputMode="decimal" value={priceDraft} onChange={(e) => setPriceDraft(e.target.value)} />
-                              <button type="button" onClick={() => updatePrice(editingId)} className="tap rounded-xl bg-[#0f3b6e] px-4 text-sm font-bold text-white hover:bg-[#0c2f59]">Save</button>
+                              <button type="button" onClick={() => void removeProduct(key, variants)} className="tap min-h-9 shrink-0 rounded-lg px-2.5 text-xs font-bold text-[#c82829] hover:bg-[#fff1ed]">Remove</button>
                             </div>
-                          )}
-                        </article>
+                            <div className="mt-3 grid gap-2">
+                              {variants.filter((product) => product.priceKobo > 0).map((product) => (
+                                <div key={product.id} className="flex items-center justify-between gap-3 border-t border-[#eceae4] pt-2 text-sm">
+                                  <span className="text-[#425466]">{formatCompany(product.company)}</span>
+                                  <span className="flex items-center gap-2">
+                                    <strong className="tabular-nums text-[#0f3b6e]">{money(product.priceKobo)}</strong>
+                                    <button type="button" onClick={() => { setEditingId(product.id); setPriceDraft(String(product.priceKobo / 100)); }} className="tap min-h-9 rounded-lg px-2.5 text-xs font-bold text-[#e04826] hover:bg-[#fff1ed]">Edit</button>
+                                  </span>
+                                </div>
+                              ))}
+                              {variants.every((product) => product.priceKobo === 0) && (
+                                <span className="mt-1 inline-block w-fit rounded-full bg-[#fff5e6] px-3 py-1 text-xs font-bold text-[#a85e10]">Price needed</span>
+                              )}
+                            </div>
+                            {variants.some((product) => product.id === editingId) && (
+                              <div className="panel-enter mt-4 flex gap-2">
+                                <label className="sr-only" htmlFor="price-edit">New price</label>
+                                <input id="price-edit" className={`${field} mt-0`} inputMode="decimal" value={priceDraft} onChange={(e) => setPriceDraft(e.target.value)} />
+                                <button type="button" onClick={() => updatePrice(editingId)} className="tap rounded-xl bg-[#0f3b6e] px-4 text-sm font-bold text-white hover:bg-[#0c2f59]">Save</button>
+                              </div>
+                            )}
+                          </article>
+                        </BorderBeam>
                       );
                     })}
-                    {productRows.length === 0 && <p className={`${card} text-center text-sm text-[#6d7b89]`}>No products found in this group.</p>}
+                    {productRows.length === 0 && <BorderBeam size="md" colorVariant="colorful" borderRadius={16} className="block w-full"><p className={`${card} text-center text-sm text-[#6d7b89]`}>No products found in this group.</p></BorderBeam>}
                   </div>
                 </>
               )}
@@ -1004,11 +1019,12 @@ export default function Home() {
         </div>
 
         {notice && (
-          <div role="status" className="panel-enter fixed bottom-32 left-1/2 z-40 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-full bg-[#0f3b6e] px-5 py-3 text-xs font-bold text-white shadow-xl lg:bottom-6">
+          <div role="status" className="panel-enter fixed bottom-32 left-1/2 z-40 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-full bg-[#0f3b6e] px-5 py-3 text-xs font-bold text-white shadow-xl lg:bottom-6 lg:left-[calc(50%+9rem)]">
             {notice}
           </div>
         )}
       </main>
+      </div>
 
       {/* Mobile Floating Total Pill + Bottom Navigation */}
       <div className="fixed inset-x-0 bottom-0 z-30 lg:hidden">

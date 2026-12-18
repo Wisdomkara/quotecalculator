@@ -11,6 +11,7 @@
   "dependencies": {
     "@fontsource/dm-sans": "^5.3.1",
     "@supabase/supabase-js": "2.120.1",
+    "border-beam": "^1.4.1",
     "next": "16.5.2",
     "pdf-lib": "^1.17.1",
     "react": "19.3.1",

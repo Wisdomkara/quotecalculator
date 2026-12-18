@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { formatCompany, identity, priceVariants, Product } from "@/lib/product";
+import { BorderBeam } from "@/components/ui/border-beam";
 
 type Key = "section" | "type" | "size" | "name" | "existing" | "summary" | `price:${string}`;
 export type WizardAnswers = { group: string; section: string; type: string; size: string; name: string; prices: Record<string, string> };
@@ -109,7 +110,8 @@ export default function ProductWizard({ catalog, onSave, onCancel }: {
               : current === "existing" ? "This product already exists" : "Review new product";
 
   return (
-    <div className="arch-card panel-enter overflow-hidden rounded-2xl">
+    <BorderBeam size="md" colorVariant="colorful" borderRadius={16} className="block w-full">
+      <div className="arch-card panel-enter overflow-hidden rounded-2xl">
       <div className="h-1.5 w-full bg-[#e04826]" aria-hidden="true" />
       <div className="p-5 sm:p-7">
         <div className="mb-6 flex items-center justify-between gap-3">
@@ -230,5 +232,6 @@ export default function ProductWizard({ catalog, onSave, onCancel }: {
         {error && <p role="alert" className="panel-enter mt-3 text-sm font-semibold text-[#b93218]">{error}</p>}
       </div>
     </div>
+    </BorderBeam>
   );
 }

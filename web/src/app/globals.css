@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 @import "@fontsource/dm-sans/400.css";
 @import "@fontsource/dm-sans/500.css";
 @import "@fontsource/dm-sans/700.css";
@@ -174,4 +175,152 @@ button:disabled {
 :focus-visible {
   outline: 3px solid rgba(224, 72, 38, 0.55);
   outline-offset: 2px;
+}
+
+/* Dark Mode Palette (toggled via [data-theme="dark"]) */
+[data-theme="dark"] body {
+  background:
+    radial-gradient(circle at 92% 4%, rgba(56, 189, 248, 0.08) 0, transparent 34%),
+    radial-gradient(circle at 4% 48%, rgba(224, 72, 38, 0.06) 0, transparent 32%),
+    #0a1220;
+  color: #e6eef8;
+  color-scheme: dark;
+}
+
+[data-theme="dark"] .arch-card {
+  background: #111c2e;
+  border-color: #20314b;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.36);
+}
+
+[data-theme="dark"] .glass-panel {
+  background: rgba(17, 28, 46, 0.88);
+  border-color: rgba(36, 54, 82, 0.9);
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.45);
+}
+
+[data-theme="dark"] .glass-sidebar {
+  background: rgba(13, 22, 37, 0.94);
+  border-right-color: #1f304a;
+  box-shadow: 16px 0 54px rgba(0, 0, 0, 0.48);
+}
+
+[data-theme="dark"] header {
+  background: rgba(13, 22, 37, 0.9);
+}
+
+[data-theme="dark"] nav[aria-label="Main navigation"] {
+  background: rgba(13, 22, 37, 0.95);
+  border-color: #1f304a;
+}
+
+[data-theme="dark"] .text-\[\#0f3b6e\] {
+  color: #7cc4fa;
+}
+
+[data-theme="dark"] .text-\[\#16263a\],
+[data-theme="dark"] .text-\[\#2d3e50\] {
+  color: #e6eef8;
+}
+
+[data-theme="dark"] .text-\[\#425466\],
+[data-theme="dark"] .text-\[\#5c6a78\] {
+  color: #a9bbd0;
+}
+
+[data-theme="dark"] .text-\[\#6d7b89\],
+[data-theme="dark"] .text-\[\#7b8894\],
+[data-theme="dark"] .text-\[\#8d99a5\] {
+  color: #8297b2;
+}
+
+[data-theme="dark"] .bg-\[\#fcfbf9\],
+[data-theme="dark"] .bg-\[\#faf9f6\],
+[data-theme="dark"] .bg-\[\#f7f6f2\],
+[data-theme="dark"] .bg-\[\#f4f2ec\],
+[data-theme="dark"] .bg-white,
+[data-theme="dark"] .bg-white\/92,
+[data-theme="dark"] .bg-white\/75,
+[data-theme="dark"] .bg-white\/55 {
+  background-color: #162338;
+}
+
+[data-theme="dark"] .bg-\[\#edf4fb\],
+[data-theme="dark"] .bg-\[\#f1f6fc\] {
+  background-color: #163052;
+}
+
+[data-theme="dark"] .bg-\[\#fff5e6\] {
+  background-color: rgba(245, 158, 11, 0.16);
+}
+
+[data-theme="dark"] .text-\[\#a85e10\] {
+  color: #fbbf24;
+}
+
+[data-theme="dark"] .bg-\[\#fff1ed\],
+[data-theme="dark"] .bg-\[\#fff2ef\] {
+  background-color: rgba(224, 72, 38, 0.16);
+}
+
+[data-theme="dark"] .bg-\[\#edf8f1\] {
+  background-color: rgba(34, 197, 94, 0.14);
+}
+
+[data-theme="dark"] .text-\[\#245c3c\] {
+  color: #86efac;
+}
+
+[data-theme="dark"] .border-\[\#dcd9d0\],
+[data-theme="dark"] .border-\[\#e3e1da\],
+[data-theme="dark"] .border-\[\#eceae4\],
+[data-theme="dark"] .border-\[\#eae8e1\],
+[data-theme="dark"] .border-\[\#e7e5de\],
+[data-theme="dark"] .border-\[\#c9c5ba\],
+[data-theme="dark"] .border-white\/80 {
+  border-color: #243652;
+}
+
+[data-theme="dark"] .border-\[\#0f3b6e\] {
+  border-color: #3b82f6;
+}
+
+[data-theme="dark"] .bg-\[\#0f3b6e\] {
+  background-color: #154d8f;
+  color: #ffffff;
+}
+
+[data-theme="dark"] .bg-\[\#0f3b6e\] .text-\[\#0f3b6e\] {
+  color: #ffffff;
+}
+
+[data-theme="dark"] input,
+[data-theme="dark"] select {
+  background-color: #0e1828;
+  color: #e6eef8;
+  border-color: #263a57;
+}
+
+[data-theme="dark"] input:focus,
+[data-theme="dark"] select:focus {
+  background-color: #111f34;
+  border-color: #60a5fa;
+}
+
+[data-theme="dark"] input:disabled,
+[data-theme="dark"] select:disabled {
+  background-color: #0b1320;
+  color: #5b708b;
+}
+
+[data-theme="dark"] .hover\:bg-white:hover,
+[data-theme="dark"] .hover\:bg-white\/70:hover,
+[data-theme="dark"] .hover\:bg-white\/75:hover,
+[data-theme="dark"] .hover\:bg-white\/85:hover,
+[data-theme="dark"] .hover\:bg-\[\#f1f5fa\]:hover,
+[data-theme="dark"] .hover\:bg-\[\#f1f0ea\]:hover,
+[data-theme="dark"] .hover\:bg-\[\#efede7\]:hover,
+[data-theme="dark"] .hover\:bg-\[\#f4f2ec\]:hover,
+[data-theme="dark"] .hover\:bg-\[\#f6f8fb\]:hover {
+  background-color: #1c2e48;
 }
