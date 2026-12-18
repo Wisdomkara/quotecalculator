@@ -16,6 +16,7 @@ interface RelatedApp {
 
 const INSTALLED_KEY = "quotation-maker-pwa-installed";
 const DISMISSED_KEY = "quotation-maker-pwa-dismissed";
+const POPUP_DELAY_MS = 5000;
 
 function isRunningInstalled() {
   if (typeof window === "undefined") return false;
@@ -92,6 +93,7 @@ export function InstallProvider({ children }: { children: React.ReactNode }) {
 
   React.useEffect(() => {
     let active = true;
+    let promptTimer: number | undefined;
     const standalone = isRunningInstalled();
     let storedInstalled = false;
     let storedDismissed = false;
@@ -118,7 +120,7 @@ export function InstallProvider({ children }: { children: React.ReactNode }) {
           setPopupOpen(true);
         }
       }
-    }, standalone || storedInstalled ? 0 : 1200);
+    }, standalone || storedInstalled ? 0 : POPUP_DELAY_MS);
 
     // Check if already installed on supported Chromium browsers even when opened in a tab.
     const navWithApps = navigator as Navigator & {
@@ -149,11 +151,17 @@ export function InstallProvider({ children }: { children: React.ReactNode }) {
         /* Ignore storage errors */
       }
       if (!isRunningInstalled() && !alreadyInstalled && !alreadyDismissed) {
-        setPopupOpen(true);
+        if (promptTimer) window.clearTimeout(promptTimer);
+        promptTimer = window.setTimeout(() => {
+          if (active && !isRunningInstalled()) {
+            setPopupOpen(true);
+          }
+        }, POPUP_DELAY_MS);
       }
     };
 
     const onInstalled = () => {
+      if (promptTimer) window.clearTimeout(promptTimer);
       if (active) persistInstalled();
     };
 
@@ -163,6 +171,7 @@ export function InstallProvider({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
       window.clearTimeout(initTimer);
+      if (promptTimer) window.clearTimeout(promptTimer);
       window.removeEventListener("beforeinstallprompt", onBeforeInstall);
       window.removeEventListener("appinstalled", onInstalled);
     };
