@@ -1,6 +1,8 @@
 import { identity, Product } from "@/lib/product";
 import { ImportedProduct, variantIdentity } from "@/lib/excel-import";
 import { supabase } from "@/lib/supabase";
+import workbookProducts from "@/data/price-list.json";
+import generalPrices from "@/data/general-prices.json";
 
 export type ApprovedRole = "owner" | "staff" | "software-developer";
 export type Item = { id: string; product: Product; quantity: number };
@@ -46,13 +48,67 @@ export async function loadSharedData() {
   ]);
   errorMessage(productResult.error);
   errorMessage(quoteResult.error);
+  let products = (productResult.data as ProductRow[]).map(fromProductRow);
+  if (await applyStartingPrices(products)) {
+    const refreshed = await client().from("products")
+      .select("id,category,section,type,size,name,company,price_kobo,status,note")
+      .is("removed_at", null).order("name").limit(5000);
+    errorMessage(refreshed.error);
+    products = (refreshed.data as ProductRow[]).map(fromProductRow);
+  }
   return {
-    products: (productResult.data as ProductRow[]).map(fromProductRow),
+    products,
     quotes: (quoteResult.data as QuoteRow[]).map((row) => ({
       id: row.id, customer: row.customer, contact: row.contact, items: row.items,
       charges: row.charges, savedAt: row.saved_at,
     })),
   };
+}
+
+// One-time backfill of prices for the catalogue that was seeded before the
+// provisional workbook prices were approved. Only zero-price active products
+// are changed, so prices edited by staff are preserved.
+async function applyStartingPrices(catalog: Product[]) {
+  const unpriced = catalog.filter((product) =>
+    product.priceKobo === 0 && product.company === "Unpriced" &&
+    (product.status === "Placeholder" || product.status === "Missing"),
+  );
+  const pricedGroups = new Set(catalog.filter((product) => product.priceKobo > 0).map(identity));
+  const unpricedGroups = new Set(unpriced.map(identity));
+  const existingVariants = new Set(catalog.map(variantIdentity));
+  const newVariants = (workbookProducts as Product[]).filter((product) =>
+    product.status === "Provisional" && unpricedGroups.has(identity(product)) &&
+    !pricedGroups.has(identity(product)) && !existingVariants.has(variantIdentity(product)),
+  );
+  const generalUpdates = catalog.filter((product) =>
+    product.category === "General" && product.priceKobo === 0 && product.company === "Standard" && !product.status &&
+    Object.prototype.hasOwnProperty.call(generalPrices, product.name),
+  ).map((product) => ({
+    ...product,
+    priceKobo: generalPrices[product.name as keyof typeof generalPrices] * 100,
+    status: "Provisional",
+    note: "Estimated starting price; replace with a confirmed amount",
+  }));
+  if (!newVariants.length && !generalUpdates.length) return false;
+
+  for (let i = 0; i < newVariants.length; i += 100) {
+    const { error } = await client().from("products")
+      .upsert(newVariants.slice(i, i + 100).map(toProductRow), { onConflict: "id", ignoreDuplicates: true });
+    errorMessage(error);
+  }
+  for (let i = 0; i < generalUpdates.length; i += 100) {
+    const { error } = await client().from("products")
+      .upsert(generalUpdates.slice(i, i + 100).map(toProductRow), { onConflict: "id" });
+    errorMessage(error);
+  }
+  const replacedGroups = new Set(newVariants.map(identity));
+  const oldIds = unpriced.filter((product) => replacedGroups.has(identity(product))).map((product) => product.id);
+  for (let i = 0; i < oldIds.length; i += 100) {
+    const { error } = await client().from("products")
+      .update({ removed_at: new Date().toISOString() }).in("id", oldIds.slice(i, i + 100)).eq("price_kobo", 0);
+    errorMessage(error);
+  }
+  return true;
 }
 
 export async function saveProductVariants(catalog: Product[], base: Omit<Product, "id" | "company" | "priceKobo">, prices: Record<string, number>) {

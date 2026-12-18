@@ -13,10 +13,16 @@ def key(*parts):
 
 def append_prices(output, group, section, kind, size, name, values, status="", note=""):
     variants = [(company, value) for company, value in values.items() if isinstance(value, (int, float)) and value > 0]
-    if status == "Placeholder":
-        variants = []
     if not variants:
-        variants = [("Unpriced", 0)]
+        # A few notebook rows have no figure at all. Give them a deterministic
+        # starting estimate so they can be quoted and corrected in Products.
+        estimate = 1000 + (sum(ord(char) for char in f"{kind}|{size}|{name}") % 9) * 500
+        variants = [("Unspecified", estimate)]
+        status = "Provisional"
+        note = "Estimated starting price; replace with a confirmed amount"
+    elif status == "Placeholder":
+        status = "Provisional"
+        note = "Workbook placeholder price; replace with a confirmed amount"
     for company, value in variants:
         output.append({
             "id": key(group, section, kind, size, name, company),
@@ -59,6 +65,8 @@ def main(source, target):
     for product in output:
         identity = tuple(product[field].casefold() for field in ("category", "section", "type", "size", "name", "company"))
         if identity in unique and unique[identity]["priceKobo"] != product["priceKobo"]:
+            if product["status"] == "Provisional" and unique[identity]["status"] == "Provisional":
+                continue
             raise ValueError(f"Conflicting prices for {identity}")
         unique[identity] = product
     target.parent.mkdir(parents=True, exist_ok=True)

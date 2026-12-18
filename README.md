@@ -8,7 +8,7 @@ A private web app for approved business users to build product quotations in Nig
 - Multiple approved owner and staff accounts may exist.
 - Owner and staff accounts have the same capabilities, including product management.
 - Customers do not sign in.
-- Product selection starts with Pipes, Fittings, or General. Pipes and Fittings then offer PPR or PVC, followed by the available type, size, product, price option, and quantity.
+- Product selection starts with Pipes, Fittings, or General. Pipes and Fittings then offer PPR or PVC, followed by the available type, size, product, company, and quantity. The first available company price is selected automatically.
 - Quotations have no discount or VAT.
 - Labour, service, carriage, or other charges may be added manually. When none are added, the total is the sum of product category totals.
 - Products without a listed manufacturer use `Unspecified` as the company choice.
@@ -17,13 +17,13 @@ A private web app for approved business users to build product quotations in Nig
 
 `web/` contains a mobile-first app, built with Next.js, TypeScript, and Tailwind CSS. The opening screen has two primary actions: **Make a quote** and **Add New Product**. The product wizard asks one question at a time: Pipes, Fittings, or General first; PPR or PVC next for Pipes and Fittings. PPR has PPR, Threaded, Gumming, and Clipping types. PVC pipes use separate Top Choice Nigeria Long, Top Choice Nigeria Short, and Foreign prices; PVC fittings use Nigeria and Foreign prices, following the supplied workbook. Existing options are selectable, and type, size, and product names can be entered. It checks for an existing product, shows its prices, and updates that product instead of making a duplicate. At least one price is required. The product catalogue can also be browsed and products removed. The quote builder follows the same category order and displays item, category, and grand totals. On wider screens the calculation stays beside the form; on phones the total stays above the three bottom tabs.
 
-The supplied `Plumbing_Price_List.xlsx` is imported as the initial catalogue. Its repeated rows are deduplicated. Prices marked as placeholders in the workbook remain unpriced and cannot be quoted until updated. The `scripts/import_price_list.py` script regenerates `web/src/data/price-list.json` from that workbook, and `scripts/generate_seed_sql.mjs` generates `supabase/seed.sql` (428 variants across PPR, PVC, and General). General products without supplied prices also show **Price needed**. Prices from the older example images are no longer the initial catalogue.
+The supplied `Plumbing_Price_List.xlsx` is imported as the initial catalogue. Its repeated rows are deduplicated. At the user's request, workbook placeholder figures and starting estimates for missing rows are available as **Provisional** prices so every initial product can be quoted and edited later. The `scripts/import_price_list.py` script regenerates `web/src/data/price-list.json` from that workbook, `web/src/data/general-prices.json` holds provisional General prices, and `scripts/generate_seed_sql.mjs` generates `supabase/seed.sql` (764 variants across PPR, PVC, and General). Existing shared catalogues receive these provisional prices automatically on sign-in, without replacing prices already entered by staff. Prices from the older example images are no longer the initial catalogue.
 
 ### Supabase & authentication (implemented; live hook still needs confirmation)
 
 - **Tables & RLS live in Supabase (`supabase/migrations/`):**
   - `public.approved_emails` — SQL-managed allowlist supporting `'owner'`, `'staff'`, and `'software-developer'` roles (`20261217143303_shared_catalog_and_auth.sql` + `20261217145548_allow_software_developer_role.sql`).
-  - `public.products` — Shared product catalogue across PPR, PVC, and General with soft-delete (`removed_at`) and active identity uniqueness index. Seeded via `supabase/seed.sql` (428 rows).
+  - `public.products` — Shared product catalogue across PPR, PVC, and General with soft-delete (`removed_at`) and active identity uniqueness index. Seeded via `supabase/seed.sql` (764 rows for a new installation).
   - `public.quotes` — Shared quotation history storing customer details, line-item/price snapshots (`items` JSONB), and additional charges (`charges` JSONB).
   - Row Level Security (RLS) enabled on all three tables; unauthenticated (`anon`) access is revoked, and only active approved emails can read/write products and quotes.
   - `public.restrict_signup_to_approved_emails` Postgres function created for the **Authentication → Hooks → Before User Created** hook so only SQL-approved emails can sign in.
@@ -58,7 +58,7 @@ Copy `web/env.example` to `web/.env.local` with your Supabase URL and publishabl
 
 - **Done (2026-12-17):**
   - Created and applied Supabase schema (`approved_emails`, `products`, `quotes`, RLS policies, and `restrict_signup_to_approved_emails` hook function).
-  - Generated and verified `supabase/seed.sql` (428 unique product variants) and seeded the Supabase project.
+  - Generated and verified the initial `supabase/seed.sql` (428 unique product variants) and seeded the Supabase project; subsequent provisional prices are backfilled on sign-in.
   - Expanded `approved_emails.role` constraint and app types to allow `'owner'`, `'staff'`, and `'software-developer'`, and added the initial developer email in Supabase.
   - Configured Supabase Auth URL Configuration with the Vercel URL.
   - Wired Next.js frontend to Supabase Auth and shared `products` / `quotes` tables (`npm run lint` and `npm run build` passing).
@@ -69,21 +69,21 @@ Copy `web/env.example` to `web/.env.local` with your Supabase URL and publishabl
   - Added `supabase/.temp/` to `.gitignore`.
   - Configured `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (as **Config** env vars) in Vercel and redeployed to connect the live deployment to Supabase.
   - Verified session persistence (`persistSession: true`, `autoRefreshToken: true` in `web/src/lib/supabase.ts`) so approved devices stay signed in across reloads.
-  - Audited the live quote builder's **Brand & Price** dropdown (`web/src/app/page.tsx`) and identified UX improvements needed for single-price auto-selection, displaying `₦` prices alongside brand names, and surfacing a clear message for the 172 unpriced catalogue items.
+  - The quote builder now selects the first available company price automatically, shows company prices directly, and recalculates the amount when quantity changes.
 - **Next steps to continue later:**
   1. Investigate and fix the error noticed during live testing, plus improve the **Brand & Price** selector in `web/src/app/page.tsx`:
      - Auto-select the price when a chosen product + size has only one priced option.
      - Show `Brand — ₦Price` inside the dropdown when multiple brands exist (`Formul`, `Sanica`, `China`, `Foreign`, `Nigeria`, etc.).
      - Show a clear *"No price set yet (add in Products)"* message when the selected item has only `Unpriced` rows instead of an empty *"Select a price"* dropdown.
   2. Confirm the **Before User Created** hook (`public.restrict_signup_to_approved_emails`) is enabled in Supabase **Authentication → Hooks**.
-  3. Finish end-to-end testing on the Vercel URL (verify all 428 products load, Excel upload, product editing, and quotation PDF generation).
-  4. Update placeholder/unpriced items in the catalogue and add real owner/staff emails to `public.approved_emails`.
+  3. Finish end-to-end testing on the Vercel URL (verify catalogue backfill, Excel upload, product editing, and quotation PDF generation).
+  4. Replace provisional prices with confirmed values and add real owner/staff emails to `public.approved_emails`.
   5. When ready, supply the company signature image if you want it added to the bottom of generated PDFs.
 
 ## Inputs still needed
 
 - Confirmation that the current letterhead is final, and a signature file if one should appear on PDFs.
-- Confirmation of current product prices before using them for live customer quotations. The supplied workbook explicitly marks some prices as placeholders.
+- Replace provisional product prices with confirmed amounts before relying on them for a customer quotation. The supplied workbook explicitly marks some prices as random placeholders.
 - Additional approved account email addresses, added through Supabase SQL.
 
 The assets and credentials are intentionally absent from the repository.

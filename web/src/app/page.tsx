@@ -639,7 +639,7 @@ export default function Home() {
                                 onClick={() => setCompany(product.company)}
                                 className={`tap flex min-h-14 items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left text-sm ${selected?.id === product.id ? "border-[#0f3b6e] bg-[#edf4fb] text-[#0f3b6e]" : "border-[#dcd9d0] bg-[#fcfbf9] text-[#425466]"}`}
                               >
-                                <span className="font-semibold">{product.company}</span>
+                                <span className="font-semibold">{product.company}{product.status === "Provisional" && <small className="mt-0.5 block text-[11px] font-medium">Provisional</small>}</span>
                                 <strong className="shrink-0 tabular-nums">{money(product.priceKobo)}</strong>
                               </button>
                             ))}
@@ -949,7 +949,7 @@ export default function Home() {
                             <div className="min-w-0">
                               <strong className="block text-sm text-[#0f3b6e]">{first.name}</strong>
                               <p className="mt-0.5 text-xs text-[#6d7b89]">{first.section ? `${first.section} · ` : ""}{first.type} · {first.size}</p>
-                              {first.status === "Placeholder" && <p className="mt-2 inline-block rounded-full bg-[#fff5e6] px-2.5 py-0.5 text-[11px] font-bold text-[#a85e10]">Workbook placeholder — needs price</p>}
+                              {variants.some((product) => product.status === "Provisional") && <p className="mt-2 inline-block rounded-full bg-[#fff5e6] px-2.5 py-0.5 text-[11px] font-bold text-[#a85e10]">Provisional price — tap Edit to change</p>}
                             </div>
                             <button type="button" onClick={() => void removeProduct(key, variants)} className="tap min-h-9 shrink-0 rounded-lg px-2.5 text-xs font-bold text-[#c82829] hover:bg-[#fff1ed]">Remove</button>
                           </div>

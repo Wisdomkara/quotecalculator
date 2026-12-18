@@ -5,11 +5,14 @@ import { dirname, resolve } from "node:path";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const products = JSON.parse(readFileSync(resolve(root, "web/src/data/price-list.json"), "utf8"));
 const general = JSON.parse(readFileSync(resolve(root, "web/src/data/general-products.json"), "utf8"));
+const generalPrices = JSON.parse(readFileSync(resolve(root, "web/src/data/general-prices.json"), "utf8"));
 for (const name of general) {
+  const price = generalPrices[name];
+  if (!Number.isSafeInteger(price) || price <= 0) throw new Error(`Missing provisional price for ${name}`);
   products.push({
     id: `general-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
     category: "General", section: "", type: name, size: "Standard", name,
-    company: "Standard", priceKobo: 0, status: "", note: "",
+    company: "Standard", priceKobo: price * 100, status: "Provisional", note: "Estimated starting price; replace with a confirmed amount",
   });
 }
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;

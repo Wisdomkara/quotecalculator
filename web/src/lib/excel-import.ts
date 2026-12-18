@@ -182,24 +182,23 @@ export async function parseExcelProducts(file: File): Promise<ExcelParseResult> 
 
       const type = rawType || (category === "PVC" ? "PVC" : category === "General" ? name : "PPR");
       const size = rawSize || "Standard";
-      const status = rawStatus;
-      const note = rawNote;
-      const isPlaceholder = status.toLowerCase() === "placeholder";
+      const status = rawStatus.toLowerCase() === "placeholder" ? "Provisional" : rawStatus;
+      const note = rawStatus.toLowerCase() === "placeholder"
+        ? "Workbook placeholder price; replace with a confirmed amount"
+        : rawNote;
 
       const variants: Array<{ company: string; priceKobo: number }> = [];
 
       if (brandCols.length > 0 && colIndex.price === undefined) {
-        if (!isPlaceholder) {
-          for (const { company, index } of brandCols) {
-            const priceKobo = parsePriceKobo(row[index]);
-            if (priceKobo > 0) variants.push({ company, priceKobo });
-          }
+        for (const { company, index } of brandCols) {
+          const priceKobo = parsePriceKobo(row[index]);
+          if (priceKobo > 0) variants.push({ company, priceKobo });
         }
         if (variants.length === 0) {
           variants.push({ company: category === "General" ? "Standard" : "Unpriced", priceKobo: 0 });
         }
       } else {
-        const priceKobo = isPlaceholder ? 0 : (colIndex.price !== undefined ? parsePriceKobo(row[colIndex.price]) : 0);
+        const priceKobo = colIndex.price !== undefined ? parsePriceKobo(row[colIndex.price]) : 0;
         const company = rawCompany || (priceKobo > 0 ? (category === "General" ? "Standard" : "Unspecified") : (category === "General" ? "Standard" : "Unpriced"));
         variants.push({ company, priceKobo });
       }
