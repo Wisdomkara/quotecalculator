@@ -22,11 +22,21 @@ export type ExcelParseResult = {
 };
 
 const BRAND_PRICE_COLUMNS: Record<string, string> = {
-  formul: "Formul",
   sanica: "Sanica",
+  formul: "Formul",
   china: "China",
   "top choice nigeria long": "Top Choice Nigeria Long",
   "top choice nigeria short": "Top Choice Nigeria Short",
+  "top-choice nigeria long": "Top Choice Nigeria Long",
+  "top-choice nigeria short": "Top Choice Nigeria Short",
+  "top choice long": "Top Choice Nigeria Long",
+  "top choice short": "Top Choice Nigeria Short",
+  "top-choice long": "Top Choice Nigeria Long",
+  "top-choice short": "Top Choice Nigeria Short",
+  "top-choice (long)": "Top Choice Nigeria Long",
+  "top-choice (short)": "Top Choice Nigeria Short",
+  "top choice": "Top Choice",
+  "top-choice": "Top Choice",
   nigeria: "Nigeria",
   foreign: "Foreign",
   standard: "Standard",
@@ -199,7 +209,8 @@ export async function parseExcelProducts(file: File): Promise<ExcelParseResult> 
         }
       } else {
         const priceKobo = colIndex.price !== undefined ? parsePriceKobo(row[colIndex.price]) : 0;
-        const company = rawCompany || (priceKobo > 0 ? (category === "General" ? "Standard" : "Unspecified") : (category === "General" ? "Standard" : "Unpriced"));
+        const normalizedCompany = BRAND_PRICE_COLUMNS[rawCompany.toLowerCase()] || rawCompany;
+        const company = normalizedCompany || (priceKobo > 0 ? (category === "General" ? "Standard" : "Unspecified") : (category === "General" ? "Standard" : "Unpriced"));
         variants.push({ company, priceKobo });
       }
 

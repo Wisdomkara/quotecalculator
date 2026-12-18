@@ -1812,49 +1812,145 @@
     "note": "Company columns assumed"
   },
   {
-    "id": "ppr-fittings-ppr-1-1-4-x-1-1-2-reducer-unspecified",
+    "id": "ppr-fittings-ppr-1-1-4-x-1-1-2-reducer-sanica",
     "category": "PPR",
     "section": "Fittings",
     "type": "PPR",
     "size": "1 1/4 x 1 1/2",
     "name": "Reducer",
-    "company": "Unspecified",
+    "company": "Sanica",
     "priceKobo": 500000,
     "status": "Provisional",
     "note": "Estimated starting price; replace with a confirmed amount"
   },
   {
-    "id": "ppr-fittings-ppr-1-1-2-elbow-unspecified",
+    "id": "ppr-fittings-ppr-1-1-4-x-1-1-2-reducer-formul",
+    "category": "PPR",
+    "section": "Fittings",
+    "type": "PPR",
+    "size": "1 1/4 x 1 1/2",
+    "name": "Reducer",
+    "company": "Formul",
+    "priceKobo": 500000,
+    "status": "Provisional",
+    "note": "Estimated starting price; replace with a confirmed amount"
+  },
+  {
+    "id": "ppr-fittings-ppr-1-1-4-x-1-1-2-reducer-china",
+    "category": "PPR",
+    "section": "Fittings",
+    "type": "PPR",
+    "size": "1 1/4 x 1 1/2",
+    "name": "Reducer",
+    "company": "China",
+    "priceKobo": 500000,
+    "status": "Provisional",
+    "note": "Estimated starting price; replace with a confirmed amount"
+  },
+  {
+    "id": "ppr-fittings-ppr-1-1-2-elbow-sanica",
     "category": "PPR",
     "section": "Fittings",
     "type": "PPR",
     "size": "1 1/2",
     "name": "Elbow",
-    "company": "Unspecified",
+    "company": "Sanica",
     "priceKobo": 450000,
     "status": "Provisional",
     "note": "Estimated starting price; replace with a confirmed amount"
   },
   {
-    "id": "ppr-fittings-ppr-1-1-2-tee-unspecified",
+    "id": "ppr-fittings-ppr-1-1-2-elbow-formul",
+    "category": "PPR",
+    "section": "Fittings",
+    "type": "PPR",
+    "size": "1 1/2",
+    "name": "Elbow",
+    "company": "Formul",
+    "priceKobo": 450000,
+    "status": "Provisional",
+    "note": "Estimated starting price; replace with a confirmed amount"
+  },
+  {
+    "id": "ppr-fittings-ppr-1-1-2-elbow-china",
+    "category": "PPR",
+    "section": "Fittings",
+    "type": "PPR",
+    "size": "1 1/2",
+    "name": "Elbow",
+    "company": "China",
+    "priceKobo": 450000,
+    "status": "Provisional",
+    "note": "Estimated starting price; replace with a confirmed amount"
+  },
+  {
+    "id": "ppr-fittings-ppr-1-1-2-tee-sanica",
     "category": "PPR",
     "section": "Fittings",
     "type": "PPR",
     "size": "1 1/2",
     "name": "Tee",
-    "company": "Unspecified",
+    "company": "Sanica",
     "priceKobo": 300000,
     "status": "Provisional",
     "note": "Estimated starting price; replace with a confirmed amount"
   },
   {
-    "id": "ppr-fittings-ppr-1-1-2-socket-unspecified",
+    "id": "ppr-fittings-ppr-1-1-2-tee-formul",
+    "category": "PPR",
+    "section": "Fittings",
+    "type": "PPR",
+    "size": "1 1/2",
+    "name": "Tee",
+    "company": "Formul",
+    "priceKobo": 300000,
+    "status": "Provisional",
+    "note": "Estimated starting price; replace with a confirmed amount"
+  },
+  {
+    "id": "ppr-fittings-ppr-1-1-2-tee-china",
+    "category": "PPR",
+    "section": "Fittings",
+    "type": "PPR",
+    "size": "1 1/2",
+    "name": "Tee",
+    "company": "China",
+    "priceKobo": 300000,
+    "status": "Provisional",
+    "note": "Estimated starting price; replace with a confirmed amount"
+  },
+  {
+    "id": "ppr-fittings-ppr-1-1-2-socket-sanica",
     "category": "PPR",
     "section": "Fittings",
     "type": "PPR",
     "size": "1 1/2",
     "name": "Socket",
-    "company": "Unspecified",
+    "company": "Sanica",
+    "priceKobo": 200000,
+    "status": "Provisional",
+    "note": "Estimated starting price; replace with a confirmed amount"
+  },
+  {
+    "id": "ppr-fittings-ppr-1-1-2-socket-formul",
+    "category": "PPR",
+    "section": "Fittings",
+    "type": "PPR",
+    "size": "1 1/2",
+    "name": "Socket",
+    "company": "Formul",
+    "priceKobo": 200000,
+    "status": "Provisional",
+    "note": "Estimated starting price; replace with a confirmed amount"
+  },
+  {
+    "id": "ppr-fittings-ppr-1-1-2-socket-china",
+    "category": "PPR",
+    "section": "Fittings",
+    "type": "PPR",
+    "size": "1 1/2",
+    "name": "Socket",
+    "company": "China",
     "priceKobo": 200000,
     "status": "Provisional",
     "note": "Estimated starting price; replace with a confirmed amount"
@@ -8172,16 +8268,28 @@
     "note": ""
   },
   {
-    "id": "pvc-fittings-pvc-2-bend-top-choice",
+    "id": "pvc-fittings-pvc-2-bend-top-choice-nigeria-short",
     "category": "PVC",
     "section": "Fittings",
     "type": "PVC",
     "size": "2",
     "name": "Bend",
-    "company": "Top Choice",
-    "priceKobo": 80000,
+    "company": "Top Choice Nigeria Short",
+    "priceKobo": 50000,
     "status": "Provisional",
-    "note": "Estimated Top Choice price; replace with a confirmed amount"
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
+  },
+  {
+    "id": "pvc-fittings-pvc-2-bend-top-choice-nigeria-long",
+    "category": "PVC",
+    "section": "Fittings",
+    "type": "PVC",
+    "size": "2",
+    "name": "Bend",
+    "company": "Top Choice Nigeria Long",
+    "priceKobo": 100000,
+    "status": "Provisional",
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
   },
   {
     "id": "pvc-fittings-pvc-2-tee-nigeria",
@@ -8208,16 +8316,28 @@
     "note": ""
   },
   {
-    "id": "pvc-fittings-pvc-2-tee-top-choice",
+    "id": "pvc-fittings-pvc-2-tee-top-choice-nigeria-short",
     "category": "PVC",
     "section": "Fittings",
     "type": "PVC",
     "size": "2",
     "name": "Tee",
-    "company": "Top Choice",
-    "priceKobo": 100000,
+    "company": "Top Choice Nigeria Short",
+    "priceKobo": 60000,
     "status": "Provisional",
-    "note": "Estimated Top Choice price; replace with a confirmed amount"
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
+  },
+  {
+    "id": "pvc-fittings-pvc-2-tee-top-choice-nigeria-long",
+    "category": "PVC",
+    "section": "Fittings",
+    "type": "PVC",
+    "size": "2",
+    "name": "Tee",
+    "company": "Top Choice Nigeria Long",
+    "priceKobo": 120000,
+    "status": "Provisional",
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
   },
   {
     "id": "pvc-fittings-pvc-2-socket-nigeria",
@@ -8244,16 +8364,28 @@
     "note": ""
   },
   {
-    "id": "pvc-fittings-pvc-2-socket-top-choice",
+    "id": "pvc-fittings-pvc-2-socket-top-choice-nigeria-short",
     "category": "PVC",
     "section": "Fittings",
     "type": "PVC",
     "size": "2",
     "name": "Socket",
-    "company": "Top Choice",
-    "priceKobo": 120000,
+    "company": "Top Choice Nigeria Short",
+    "priceKobo": 50000,
     "status": "Provisional",
-    "note": "Estimated Top Choice price; replace with a confirmed amount"
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
+  },
+  {
+    "id": "pvc-fittings-pvc-2-socket-top-choice-nigeria-long",
+    "category": "PVC",
+    "section": "Fittings",
+    "type": "PVC",
+    "size": "2",
+    "name": "Socket",
+    "company": "Top Choice Nigeria Long",
+    "priceKobo": 100000,
+    "status": "Provisional",
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
   },
   {
     "id": "pvc-fittings-pvc-2-45deg-bend-nigeria",
@@ -8280,16 +8412,28 @@
     "note": ""
   },
   {
-    "id": "pvc-fittings-pvc-2-45deg-bend-top-choice",
+    "id": "pvc-fittings-pvc-2-45deg-bend-top-choice-nigeria-short",
     "category": "PVC",
     "section": "Fittings",
     "type": "PVC",
     "size": "2",
     "name": "45° Bend",
-    "company": "Top Choice",
-    "priceKobo": 80000,
+    "company": "Top Choice Nigeria Short",
+    "priceKobo": 50000,
     "status": "Provisional",
-    "note": "Estimated Top Choice price; replace with a confirmed amount"
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
+  },
+  {
+    "id": "pvc-fittings-pvc-2-45deg-bend-top-choice-nigeria-long",
+    "category": "PVC",
+    "section": "Fittings",
+    "type": "PVC",
+    "size": "2",
+    "name": "45° Bend",
+    "company": "Top Choice Nigeria Long",
+    "priceKobo": 100000,
+    "status": "Provisional",
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
   },
   {
     "id": "pvc-fittings-pvc-2-x-3-socket-nigeria",
@@ -8316,16 +8460,28 @@
     "note": ""
   },
   {
-    "id": "pvc-fittings-pvc-2-x-3-socket-top-choice",
+    "id": "pvc-fittings-pvc-2-x-3-socket-top-choice-nigeria-short",
     "category": "PVC",
     "section": "Fittings",
     "type": "PVC",
     "size": "2 x 3",
     "name": "Socket",
-    "company": "Top Choice",
-    "priceKobo": 100000,
+    "company": "Top Choice Nigeria Short",
+    "priceKobo": 60000,
     "status": "Provisional",
-    "note": "Estimated Top Choice price; replace with a confirmed amount"
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
+  },
+  {
+    "id": "pvc-fittings-pvc-2-x-3-socket-top-choice-nigeria-long",
+    "category": "PVC",
+    "section": "Fittings",
+    "type": "PVC",
+    "size": "2 x 3",
+    "name": "Socket",
+    "company": "Top Choice Nigeria Long",
+    "priceKobo": 120000,
+    "status": "Provisional",
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
   },
   {
     "id": "pvc-fittings-pvc-2-wye-nigeria",
@@ -8352,16 +8508,28 @@
     "note": ""
   },
   {
-    "id": "pvc-fittings-pvc-2-wye-top-choice",
+    "id": "pvc-fittings-pvc-2-wye-top-choice-nigeria-short",
     "category": "PVC",
     "section": "Fittings",
     "type": "PVC",
     "size": "2",
     "name": "Wye",
-    "company": "Top Choice",
-    "priceKobo": 140000,
+    "company": "Top Choice Nigeria Short",
+    "priceKobo": 80000,
     "status": "Provisional",
-    "note": "Estimated Top Choice price; replace with a confirmed amount"
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
+  },
+  {
+    "id": "pvc-fittings-pvc-2-wye-top-choice-nigeria-long",
+    "category": "PVC",
+    "section": "Fittings",
+    "type": "PVC",
+    "size": "2",
+    "name": "Wye",
+    "company": "Top Choice Nigeria Long",
+    "priceKobo": 160000,
+    "status": "Provisional",
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
   },
   {
     "id": "pvc-fittings-pvc-2-cross-tee-nigeria",
@@ -8388,16 +8556,28 @@
     "note": ""
   },
   {
-    "id": "pvc-fittings-pvc-2-cross-tee-top-choice",
+    "id": "pvc-fittings-pvc-2-cross-tee-top-choice-nigeria-short",
     "category": "PVC",
     "section": "Fittings",
     "type": "PVC",
     "size": "2",
     "name": "Cross Tee",
-    "company": "Top Choice",
-    "priceKobo": 200000,
+    "company": "Top Choice Nigeria Short",
+    "priceKobo": 150000,
     "status": "Provisional",
-    "note": "Estimated Top Choice price; replace with a confirmed amount"
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
+  },
+  {
+    "id": "pvc-fittings-pvc-2-cross-tee-top-choice-nigeria-long",
+    "category": "PVC",
+    "section": "Fittings",
+    "type": "PVC",
+    "size": "2",
+    "name": "Cross Tee",
+    "company": "Top Choice Nigeria Long",
+    "priceKobo": 300000,
+    "status": "Provisional",
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
   },
   {
     "id": "pvc-fittings-pvc-2-x-4-socket-nigeria",
@@ -8424,16 +8604,28 @@
     "note": ""
   },
   {
-    "id": "pvc-fittings-pvc-2-x-4-socket-top-choice",
+    "id": "pvc-fittings-pvc-2-x-4-socket-top-choice-nigeria-short",
     "category": "PVC",
     "section": "Fittings",
     "type": "PVC",
     "size": "2 x 4",
     "name": "Socket",
-    "company": "Top Choice",
-    "priceKobo": 120000,
+    "company": "Top Choice Nigeria Short",
+    "priceKobo": 80000,
     "status": "Provisional",
-    "note": "Estimated Top Choice price; replace with a confirmed amount"
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
+  },
+  {
+    "id": "pvc-fittings-pvc-2-x-4-socket-top-choice-nigeria-long",
+    "category": "PVC",
+    "section": "Fittings",
+    "type": "PVC",
+    "size": "2 x 4",
+    "name": "Socket",
+    "company": "Top Choice Nigeria Long",
+    "priceKobo": 160000,
+    "status": "Provisional",
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
   },
   {
     "id": "pvc-fittings-pvc-2-x-4-tee-nigeria",
@@ -8460,16 +8652,28 @@
     "note": ""
   },
   {
-    "id": "pvc-fittings-pvc-2-x-4-tee-top-choice",
+    "id": "pvc-fittings-pvc-2-x-4-tee-top-choice-nigeria-short",
     "category": "PVC",
     "section": "Fittings",
     "type": "PVC",
     "size": "2 x 4",
     "name": "Tee",
-    "company": "Top Choice",
-    "priceKobo": 140000,
+    "company": "Top Choice Nigeria Short",
+    "priceKobo": 80000,
     "status": "Provisional",
-    "note": "Estimated Top Choice price; replace with a confirmed amount"
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
+  },
+  {
+    "id": "pvc-fittings-pvc-2-x-4-tee-top-choice-nigeria-long",
+    "category": "PVC",
+    "section": "Fittings",
+    "type": "PVC",
+    "size": "2 x 4",
+    "name": "Tee",
+    "company": "Top Choice Nigeria Long",
+    "priceKobo": 160000,
+    "status": "Provisional",
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
   },
   {
     "id": "pvc-fittings-pvc-2-x-4-wye-nigeria",
@@ -8496,16 +8700,28 @@
     "note": ""
   },
   {
-    "id": "pvc-fittings-pvc-2-x-4-wye-top-choice",
+    "id": "pvc-fittings-pvc-2-x-4-wye-top-choice-nigeria-short",
     "category": "PVC",
     "section": "Fittings",
     "type": "PVC",
     "size": "2 x 4",
     "name": "Wye",
-    "company": "Top Choice",
-    "priceKobo": 220000,
+    "company": "Top Choice Nigeria Short",
+    "priceKobo": 150000,
     "status": "Provisional",
-    "note": "Estimated Top Choice price; replace with a confirmed amount"
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
+  },
+  {
+    "id": "pvc-fittings-pvc-2-x-4-wye-top-choice-nigeria-long",
+    "category": "PVC",
+    "section": "Fittings",
+    "type": "PVC",
+    "size": "2 x 4",
+    "name": "Wye",
+    "company": "Top Choice Nigeria Long",
+    "priceKobo": 300000,
+    "status": "Provisional",
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
   },
   {
     "id": "pvc-fittings-pvc-2-double-wye-nigeria",
@@ -8532,16 +8748,28 @@
     "note": "Nigeria figure unclear"
   },
   {
-    "id": "pvc-fittings-pvc-2-double-wye-top-choice",
+    "id": "pvc-fittings-pvc-2-double-wye-top-choice-nigeria-short",
     "category": "PVC",
     "section": "Fittings",
     "type": "PVC",
     "size": "2",
     "name": "Double Wye",
-    "company": "Top Choice",
-    "priceKobo": 260000,
+    "company": "Top Choice Nigeria Short",
+    "priceKobo": 250000,
     "status": "Provisional",
-    "note": "Estimated Top Choice price; replace with a confirmed amount"
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
+  },
+  {
+    "id": "pvc-fittings-pvc-2-double-wye-top-choice-nigeria-long",
+    "category": "PVC",
+    "section": "Fittings",
+    "type": "PVC",
+    "size": "2",
+    "name": "Double Wye",
+    "company": "Top Choice Nigeria Long",
+    "priceKobo": 500000,
+    "status": "Provisional",
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
   },
   {
     "id": "pvc-fittings-pvc-3-bend-nigeria",
@@ -8568,16 +8796,28 @@
     "note": ""
   },
   {
-    "id": "pvc-fittings-pvc-3-bend-top-choice",
+    "id": "pvc-fittings-pvc-3-bend-top-choice-nigeria-short",
     "category": "PVC",
     "section": "Fittings",
     "type": "PVC",
     "size": "3",
     "name": "Bend",
-    "company": "Top Choice",
-    "priceKobo": 120000,
+    "company": "Top Choice Nigeria Short",
+    "priceKobo": 80000,
     "status": "Provisional",
-    "note": "Estimated Top Choice price; replace with a confirmed amount"
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
+  },
+  {
+    "id": "pvc-fittings-pvc-3-bend-top-choice-nigeria-long",
+    "category": "PVC",
+    "section": "Fittings",
+    "type": "PVC",
+    "size": "3",
+    "name": "Bend",
+    "company": "Top Choice Nigeria Long",
+    "priceKobo": 160000,
+    "status": "Provisional",
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
   },
   {
     "id": "pvc-fittings-pvc-3-tee-nigeria",
@@ -8604,16 +8844,28 @@
     "note": ""
   },
   {
-    "id": "pvc-fittings-pvc-3-tee-top-choice",
+    "id": "pvc-fittings-pvc-3-tee-top-choice-nigeria-short",
     "category": "PVC",
     "section": "Fittings",
     "type": "PVC",
     "size": "3",
     "name": "Tee",
-    "company": "Top Choice",
-    "priceKobo": 180000,
+    "company": "Top Choice Nigeria Short",
+    "priceKobo": 120000,
     "status": "Provisional",
-    "note": "Estimated Top Choice price; replace with a confirmed amount"
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
+  },
+  {
+    "id": "pvc-fittings-pvc-3-tee-top-choice-nigeria-long",
+    "category": "PVC",
+    "section": "Fittings",
+    "type": "PVC",
+    "size": "3",
+    "name": "Tee",
+    "company": "Top Choice Nigeria Long",
+    "priceKobo": 240000,
+    "status": "Provisional",
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
   },
   {
     "id": "pvc-fittings-pvc-3-socket-nigeria",
@@ -8640,16 +8892,28 @@
     "note": "Nigeria figure overwritten"
   },
   {
-    "id": "pvc-fittings-pvc-3-socket-top-choice",
+    "id": "pvc-fittings-pvc-3-socket-top-choice-nigeria-short",
     "category": "PVC",
     "section": "Fittings",
     "type": "PVC",
     "size": "3",
     "name": "Socket",
-    "company": "Top Choice",
-    "priceKobo": 150000,
+    "company": "Top Choice Nigeria Short",
+    "priceKobo": 100000,
     "status": "Provisional",
-    "note": "Estimated Top Choice price; replace with a confirmed amount"
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
+  },
+  {
+    "id": "pvc-fittings-pvc-3-socket-top-choice-nigeria-long",
+    "category": "PVC",
+    "section": "Fittings",
+    "type": "PVC",
+    "size": "3",
+    "name": "Socket",
+    "company": "Top Choice Nigeria Long",
+    "priceKobo": 200000,
+    "status": "Provisional",
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
   },
   {
     "id": "pvc-fittings-pvc-3-45deg-bend-nigeria",
@@ -8676,16 +8940,28 @@
     "note": "Both figures unclear"
   },
   {
-    "id": "pvc-fittings-pvc-3-45deg-bend-top-choice",
+    "id": "pvc-fittings-pvc-3-45deg-bend-top-choice-nigeria-short",
     "category": "PVC",
     "section": "Fittings",
     "type": "PVC",
     "size": "3",
     "name": "45° Bend",
-    "company": "Top Choice",
-    "priceKobo": 150000,
+    "company": "Top Choice Nigeria Short",
+    "priceKobo": 100000,
     "status": "Provisional",
-    "note": "Estimated Top Choice price; replace with a confirmed amount"
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
+  },
+  {
+    "id": "pvc-fittings-pvc-3-45deg-bend-top-choice-nigeria-long",
+    "category": "PVC",
+    "section": "Fittings",
+    "type": "PVC",
+    "size": "3",
+    "name": "45° Bend",
+    "company": "Top Choice Nigeria Long",
+    "priceKobo": 200000,
+    "status": "Provisional",
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
   },
   {
     "id": "pvc-fittings-pvc-3-wye-nigeria",
@@ -8712,16 +8988,28 @@
     "note": ""
   },
   {
-    "id": "pvc-fittings-pvc-3-wye-top-choice",
+    "id": "pvc-fittings-pvc-3-wye-top-choice-nigeria-short",
     "category": "PVC",
     "section": "Fittings",
     "type": "PVC",
     "size": "3",
     "name": "Wye",
-    "company": "Top Choice",
-    "priceKobo": 300000,
+    "company": "Top Choice Nigeria Short",
+    "priceKobo": 200000,
     "status": "Provisional",
-    "note": "Estimated Top Choice price; replace with a confirmed amount"
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
+  },
+  {
+    "id": "pvc-fittings-pvc-3-wye-top-choice-nigeria-long",
+    "category": "PVC",
+    "section": "Fittings",
+    "type": "PVC",
+    "size": "3",
+    "name": "Wye",
+    "company": "Top Choice Nigeria Long",
+    "priceKobo": 400000,
+    "status": "Provisional",
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
   },
   {
     "id": "pvc-fittings-pvc-3-double-wye-nigeria",
@@ -8748,16 +9036,28 @@
     "note": ""
   },
   {
-    "id": "pvc-fittings-pvc-3-double-wye-top-choice",
+    "id": "pvc-fittings-pvc-3-double-wye-top-choice-nigeria-short",
     "category": "PVC",
     "section": "Fittings",
     "type": "PVC",
     "size": "3",
     "name": "Double Wye",
-    "company": "Top Choice",
-    "priceKobo": 380000,
+    "company": "Top Choice Nigeria Short",
+    "priceKobo": 250000,
     "status": "Provisional",
-    "note": "Estimated Top Choice price; replace with a confirmed amount"
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
+  },
+  {
+    "id": "pvc-fittings-pvc-3-double-wye-top-choice-nigeria-long",
+    "category": "PVC",
+    "section": "Fittings",
+    "type": "PVC",
+    "size": "3",
+    "name": "Double Wye",
+    "company": "Top Choice Nigeria Long",
+    "priceKobo": 500000,
+    "status": "Provisional",
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
   },
   {
     "id": "pvc-fittings-pvc-3-x-4-socket-nigeria",
@@ -8784,16 +9084,28 @@
     "note": "Both figures unclear"
   },
   {
-    "id": "pvc-fittings-pvc-3-x-4-socket-top-choice",
+    "id": "pvc-fittings-pvc-3-x-4-socket-top-choice-nigeria-short",
     "category": "PVC",
     "section": "Fittings",
     "type": "PVC",
     "size": "3 x 4",
     "name": "Socket",
-    "company": "Top Choice",
+    "company": "Top Choice Nigeria Short",
+    "priceKobo": 100000,
+    "status": "Provisional",
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
+  },
+  {
+    "id": "pvc-fittings-pvc-3-x-4-socket-top-choice-nigeria-long",
+    "category": "PVC",
+    "section": "Fittings",
+    "type": "PVC",
+    "size": "3 x 4",
+    "name": "Socket",
+    "company": "Top Choice Nigeria Long",
     "priceKobo": 200000,
     "status": "Provisional",
-    "note": "Estimated Top Choice price; replace with a confirmed amount"
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
   },
   {
     "id": "pvc-fittings-pvc-4-x-3-tee-nigeria",
@@ -8820,16 +9132,28 @@
     "note": "Foreign figure unclear"
   },
   {
-    "id": "pvc-fittings-pvc-4-x-3-tee-top-choice",
+    "id": "pvc-fittings-pvc-4-x-3-tee-top-choice-nigeria-short",
     "category": "PVC",
     "section": "Fittings",
     "type": "PVC",
     "size": "4 x 3",
     "name": "Tee",
-    "company": "Top Choice",
-    "priceKobo": 440000,
+    "company": "Top Choice Nigeria Short",
+    "priceKobo": 180000,
     "status": "Provisional",
-    "note": "Estimated Top Choice price; replace with a confirmed amount"
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
+  },
+  {
+    "id": "pvc-fittings-pvc-4-x-3-tee-top-choice-nigeria-long",
+    "category": "PVC",
+    "section": "Fittings",
+    "type": "PVC",
+    "size": "4 x 3",
+    "name": "Tee",
+    "company": "Top Choice Nigeria Long",
+    "priceKobo": 360000,
+    "status": "Provisional",
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
   },
   {
     "id": "pvc-fittings-pvc-4-x-3-wye-nigeria",
@@ -8856,16 +9180,28 @@
     "note": ""
   },
   {
-    "id": "pvc-fittings-pvc-4-x-3-wye-top-choice",
+    "id": "pvc-fittings-pvc-4-x-3-wye-top-choice-nigeria-short",
     "category": "PVC",
     "section": "Fittings",
     "type": "PVC",
     "size": "4 x 3",
     "name": "Wye",
-    "company": "Top Choice",
-    "priceKobo": 420000,
+    "company": "Top Choice Nigeria Short",
+    "priceKobo": 250000,
     "status": "Provisional",
-    "note": "Estimated Top Choice price; replace with a confirmed amount"
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
+  },
+  {
+    "id": "pvc-fittings-pvc-4-x-3-wye-top-choice-nigeria-long",
+    "category": "PVC",
+    "section": "Fittings",
+    "type": "PVC",
+    "size": "4 x 3",
+    "name": "Wye",
+    "company": "Top Choice Nigeria Long",
+    "priceKobo": 500000,
+    "status": "Provisional",
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
   },
   {
     "id": "pvc-fittings-pvc-4-bend-nigeria",
@@ -8892,16 +9228,28 @@
     "note": ""
   },
   {
-    "id": "pvc-fittings-pvc-4-bend-top-choice",
+    "id": "pvc-fittings-pvc-4-bend-top-choice-nigeria-short",
     "category": "PVC",
     "section": "Fittings",
     "type": "PVC",
     "size": "4",
     "name": "Bend",
-    "company": "Top Choice",
-    "priceKobo": 180000,
+    "company": "Top Choice Nigeria Short",
+    "priceKobo": 120000,
     "status": "Provisional",
-    "note": "Estimated Top Choice price; replace with a confirmed amount"
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
+  },
+  {
+    "id": "pvc-fittings-pvc-4-bend-top-choice-nigeria-long",
+    "category": "PVC",
+    "section": "Fittings",
+    "type": "PVC",
+    "size": "4",
+    "name": "Bend",
+    "company": "Top Choice Nigeria Long",
+    "priceKobo": 240000,
+    "status": "Provisional",
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
   },
   {
     "id": "pvc-fittings-pvc-4-tee-nigeria",
@@ -8928,16 +9276,28 @@
     "note": "Foreign figure overwritten"
   },
   {
-    "id": "pvc-fittings-pvc-4-tee-top-choice",
+    "id": "pvc-fittings-pvc-4-tee-top-choice-nigeria-short",
     "category": "PVC",
     "section": "Fittings",
     "type": "PVC",
     "size": "4",
     "name": "Tee",
-    "company": "Top Choice",
-    "priceKobo": 320000,
+    "company": "Top Choice Nigeria Short",
+    "priceKobo": 150000,
     "status": "Provisional",
-    "note": "Estimated Top Choice price; replace with a confirmed amount"
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
+  },
+  {
+    "id": "pvc-fittings-pvc-4-tee-top-choice-nigeria-long",
+    "category": "PVC",
+    "section": "Fittings",
+    "type": "PVC",
+    "size": "4",
+    "name": "Tee",
+    "company": "Top Choice Nigeria Long",
+    "priceKobo": 300000,
+    "status": "Provisional",
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
   },
   {
     "id": "pvc-fittings-pvc-4-socket-nigeria",
@@ -8964,16 +9324,28 @@
     "note": ""
   },
   {
-    "id": "pvc-fittings-pvc-4-socket-top-choice",
+    "id": "pvc-fittings-pvc-4-socket-top-choice-nigeria-short",
     "category": "PVC",
     "section": "Fittings",
     "type": "PVC",
     "size": "4",
     "name": "Socket",
-    "company": "Top Choice",
-    "priceKobo": 180000,
+    "company": "Top Choice Nigeria Short",
+    "priceKobo": 100000,
     "status": "Provisional",
-    "note": "Estimated Top Choice price; replace with a confirmed amount"
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
+  },
+  {
+    "id": "pvc-fittings-pvc-4-socket-top-choice-nigeria-long",
+    "category": "PVC",
+    "section": "Fittings",
+    "type": "PVC",
+    "size": "4",
+    "name": "Socket",
+    "company": "Top Choice Nigeria Long",
+    "priceKobo": 200000,
+    "status": "Provisional",
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
   },
   {
     "id": "pvc-fittings-pvc-4-wye-nigeria",
@@ -9000,16 +9372,28 @@
     "note": ""
   },
   {
-    "id": "pvc-fittings-pvc-4-wye-top-choice",
+    "id": "pvc-fittings-pvc-4-wye-top-choice-nigeria-short",
     "category": "PVC",
     "section": "Fittings",
     "type": "PVC",
     "size": "4",
     "name": "Wye",
-    "company": "Top Choice",
-    "priceKobo": 450000,
+    "company": "Top Choice Nigeria Short",
+    "priceKobo": 200000,
     "status": "Provisional",
-    "note": "Estimated Top Choice price; replace with a confirmed amount"
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
+  },
+  {
+    "id": "pvc-fittings-pvc-4-wye-top-choice-nigeria-long",
+    "category": "PVC",
+    "section": "Fittings",
+    "type": "PVC",
+    "size": "4",
+    "name": "Wye",
+    "company": "Top Choice Nigeria Long",
+    "priceKobo": 400000,
+    "status": "Provisional",
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
   },
   {
     "id": "pvc-fittings-pvc-4-45deg-bend-nigeria",
@@ -9036,16 +9420,28 @@
     "note": ""
   },
   {
-    "id": "pvc-fittings-pvc-4-45deg-bend-top-choice",
+    "id": "pvc-fittings-pvc-4-45deg-bend-top-choice-nigeria-short",
     "category": "PVC",
     "section": "Fittings",
     "type": "PVC",
     "size": "4",
     "name": "45° Bend",
-    "company": "Top Choice",
-    "priceKobo": 180000,
+    "company": "Top Choice Nigeria Short",
+    "priceKobo": 120000,
     "status": "Provisional",
-    "note": "Estimated Top Choice price; replace with a confirmed amount"
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
+  },
+  {
+    "id": "pvc-fittings-pvc-4-45deg-bend-top-choice-nigeria-long",
+    "category": "PVC",
+    "section": "Fittings",
+    "type": "PVC",
+    "size": "4",
+    "name": "45° Bend",
+    "company": "Top Choice Nigeria Long",
+    "priceKobo": 240000,
+    "status": "Provisional",
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
   },
   {
     "id": "pvc-fittings-pvc-4-double-wye-nigeria",
@@ -9072,16 +9468,28 @@
     "note": ""
   },
   {
-    "id": "pvc-fittings-pvc-4-double-wye-top-choice",
+    "id": "pvc-fittings-pvc-4-double-wye-top-choice-nigeria-short",
     "category": "PVC",
     "section": "Fittings",
     "type": "PVC",
     "size": "4",
     "name": "Double Wye",
-    "company": "Top Choice",
-    "priceKobo": 580000,
+    "company": "Top Choice Nigeria Short",
+    "priceKobo": 350000,
     "status": "Provisional",
-    "note": "Estimated Top Choice price; replace with a confirmed amount"
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
+  },
+  {
+    "id": "pvc-fittings-pvc-4-double-wye-top-choice-nigeria-long",
+    "category": "PVC",
+    "section": "Fittings",
+    "type": "PVC",
+    "size": "4",
+    "name": "Double Wye",
+    "company": "Top Choice Nigeria Long",
+    "priceKobo": 700000,
+    "status": "Provisional",
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
   },
   {
     "id": "pvc-fittings-pvc-4-x-6-socket-nigeria",
@@ -9108,16 +9516,28 @@
     "note": ""
   },
   {
-    "id": "pvc-fittings-pvc-4-x-6-socket-top-choice",
+    "id": "pvc-fittings-pvc-4-x-6-socket-top-choice-nigeria-short",
     "category": "PVC",
     "section": "Fittings",
     "type": "PVC",
     "size": "4 x 6",
     "name": "Socket",
-    "company": "Top Choice",
-    "priceKobo": 280000,
+    "company": "Top Choice Nigeria Short",
+    "priceKobo": 200000,
     "status": "Provisional",
-    "note": "Estimated Top Choice price; replace with a confirmed amount"
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
+  },
+  {
+    "id": "pvc-fittings-pvc-4-x-6-socket-top-choice-nigeria-long",
+    "category": "PVC",
+    "section": "Fittings",
+    "type": "PVC",
+    "size": "4 x 6",
+    "name": "Socket",
+    "company": "Top Choice Nigeria Long",
+    "priceKobo": 400000,
+    "status": "Provisional",
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
   },
   {
     "id": "pvc-fittings-pvc-6-bend-nigeria",
@@ -9144,16 +9564,28 @@
     "note": ""
   },
   {
-    "id": "pvc-fittings-pvc-6-bend-top-choice",
+    "id": "pvc-fittings-pvc-6-bend-top-choice-nigeria-short",
     "category": "PVC",
     "section": "Fittings",
     "type": "PVC",
     "size": "6",
     "name": "Bend",
-    "company": "Top Choice",
-    "priceKobo": 480000,
+    "company": "Top Choice Nigeria Short",
+    "priceKobo": 350000,
     "status": "Provisional",
-    "note": "Estimated Top Choice price; replace with a confirmed amount"
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
+  },
+  {
+    "id": "pvc-fittings-pvc-6-bend-top-choice-nigeria-long",
+    "category": "PVC",
+    "section": "Fittings",
+    "type": "PVC",
+    "size": "6",
+    "name": "Bend",
+    "company": "Top Choice Nigeria Long",
+    "priceKobo": 700000,
+    "status": "Provisional",
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
   },
   {
     "id": "pvc-fittings-pvc-6-tee-nigeria",
@@ -9180,16 +9612,28 @@
     "note": ""
   },
   {
-    "id": "pvc-fittings-pvc-6-tee-top-choice",
+    "id": "pvc-fittings-pvc-6-tee-top-choice-nigeria-short",
     "category": "PVC",
     "section": "Fittings",
     "type": "PVC",
     "size": "6",
     "name": "Tee",
-    "company": "Top Choice",
-    "priceKobo": 680000,
+    "company": "Top Choice Nigeria Short",
+    "priceKobo": 350000,
     "status": "Provisional",
-    "note": "Estimated Top Choice price; replace with a confirmed amount"
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
+  },
+  {
+    "id": "pvc-fittings-pvc-6-tee-top-choice-nigeria-long",
+    "category": "PVC",
+    "section": "Fittings",
+    "type": "PVC",
+    "size": "6",
+    "name": "Tee",
+    "company": "Top Choice Nigeria Long",
+    "priceKobo": 700000,
+    "status": "Provisional",
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
   },
   {
     "id": "pvc-fittings-pvc-6-wye-nigeria",
@@ -9216,16 +9660,28 @@
     "note": "Nigeria figure overwritten"
   },
   {
-    "id": "pvc-fittings-pvc-6-wye-top-choice",
+    "id": "pvc-fittings-pvc-6-wye-top-choice-nigeria-short",
     "category": "PVC",
     "section": "Fittings",
     "type": "PVC",
     "size": "6",
     "name": "Wye",
-    "company": "Top Choice",
-    "priceKobo": 820000,
+    "company": "Top Choice Nigeria Short",
+    "priceKobo": 450000,
     "status": "Provisional",
-    "note": "Estimated Top Choice price; replace with a confirmed amount"
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
+  },
+  {
+    "id": "pvc-fittings-pvc-6-wye-top-choice-nigeria-long",
+    "category": "PVC",
+    "section": "Fittings",
+    "type": "PVC",
+    "size": "6",
+    "name": "Wye",
+    "company": "Top Choice Nigeria Long",
+    "priceKobo": 900000,
+    "status": "Provisional",
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
   },
   {
     "id": "pvc-fittings-pvc-6-double-wye-nigeria",
@@ -9252,15 +9708,27 @@
     "note": ""
   },
   {
-    "id": "pvc-fittings-pvc-6-double-wye-top-choice",
+    "id": "pvc-fittings-pvc-6-double-wye-top-choice-nigeria-short",
     "category": "PVC",
     "section": "Fittings",
     "type": "PVC",
     "size": "6",
     "name": "Double Wye",
-    "company": "Top Choice",
-    "priceKobo": 1550000,
+    "company": "Top Choice Nigeria Short",
+    "priceKobo": 600000,
     "status": "Provisional",
-    "note": "Estimated Top Choice price; replace with a confirmed amount"
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
+  },
+  {
+    "id": "pvc-fittings-pvc-6-double-wye-top-choice-nigeria-long",
+    "category": "PVC",
+    "section": "Fittings",
+    "type": "PVC",
+    "size": "6",
+    "name": "Double Wye",
+    "company": "Top Choice Nigeria Long",
+    "priceKobo": 1200000,
+    "status": "Provisional",
+    "note": "Estimated Top-Choice price; replace with a confirmed amount"
   }
 ]

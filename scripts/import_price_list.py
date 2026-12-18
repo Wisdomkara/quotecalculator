@@ -17,7 +17,10 @@ def append_prices(output, group, section, kind, size, name, values, status="", n
         # A few notebook rows have no figure at all. Give them a deterministic
         # starting estimate so they can be quoted and corrected in Products.
         estimate = 1000 + (sum(ord(char) for char in f"{kind}|{size}|{name}") % 9) * 500
-        variants = [("Unspecified", estimate)]
+        if group == "PPR":
+            variants = [("Sanica", estimate), ("Formul", estimate), ("China", estimate)]
+        else:
+            variants = [("Unspecified", estimate)]
         status = "Provisional"
         note = "Estimated starting price; replace with a confirmed amount"
     elif status == "Placeholder":
@@ -66,11 +69,13 @@ def main(source, target):
         append_prices(output, "PVC", "Fittings", "PVC", row[2], row[3], {
             "Nigeria": row[4], "Foreign": row[5],
         }, "From notes", row[6] or "")
-        if isinstance(row[4], (int, float)) and isinstance(row[5], (int, float)):
-            top_choice_estimate = round(((row[4] + row[5]) / 2) / 100) * 100
+        if isinstance(row[4], (int, float)) and row[4] > 0:
+            short_estimate = round(row[4] / 100) * 100
+            long_estimate = short_estimate * 2
             append_prices(output, "PVC", "Fittings", "PVC", row[2], row[3], {
-                "Top Choice": top_choice_estimate,
-            }, "Provisional", "Estimated Top Choice price; replace with a confirmed amount")
+                "Top Choice Nigeria Short": short_estimate,
+                "Top Choice Nigeria Long": long_estimate,
+            }, "Provisional", "Estimated Top-Choice price; replace with a confirmed amount")
     unique = {}
     for product in output:
         identity = tuple(product[field].casefold() for field in ("category", "section", "type", "size", "name", "company"))

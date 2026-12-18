@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { makeQuotePdf } from "@/lib/quote-pdf";
 import ProductWizard, { WizardAnswers } from "./product-wizard";
-import { identity, Product } from "@/lib/product";
+import { formatCompany, identity, Product } from "@/lib/product";
 import { ApprovedRole, changeProductPrice, Charge, importProducts, Item, loadApproval, loadSharedData, removeProductVariants, removeQuotes, saveProductVariants, saveQuote, SavedQuote } from "@/lib/shared-data";
 import { downloadExcelTemplate, EXCEL_TEMPLATE_HEADERS, ExcelParseResult, parseExcelProducts } from "@/lib/excel-import";
 import { supabase } from "@/lib/supabase";
@@ -12,6 +12,9 @@ import InstallAppButton from "./install-prompt";
 
 const categories = ["Pipes", "Fittings", "General"];
 const productSection = (product: Product) => product.category === "General" ? "General" : product.section || "";
+const baseCompany = (company: string) =>
+  company.startsWith("Top Choice Nigeria ") || company === "Top Choice" || company === "Top-Choice"
+    ? "Top-Choice" : company;
 const money = (kobo: number) => new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN" }).format(kobo / 100);
 const unique = (values: string[]) => [...new Set(values)];
 function parseNaira(value: string) {
@@ -175,9 +178,12 @@ export default function Home() {
   const sectionProducts = categoryProducts.filter((p) => !section || p.section === section);
   const typeProducts = sectionProducts.filter((p) => !type || p.type === type);
   const availableTypes = section ? unique(catalog.filter((p) => p.section === section).map((p) => p.category === "PVC" ? "PVC" : p.type)) : [];
-  const availableCompanies = type ? unique(typeProducts.map((p) => p.company.startsWith("Top Choice Nigeria ") ? "Top Choice" : p.company)) : [];
-  const selectedCompany = category === "PVC" && section === "Pipes" && company === "Top Choice"
-    ? (length ? `Top Choice Nigeria ${length}` : "") : company;
+  const availableCompanies = type ? unique(typeProducts.map((p) => baseCompany(p.company))) : [];
+  const hasTopChoiceLengths = category === "PVC" && company === "Top-Choice" &&
+    typeProducts.some((p) => p.company.startsWith("Top Choice Nigeria "));
+  const selectedCompany = hasTopChoiceLengths
+    ? (length ? `Top Choice Nigeria ${length}` : "")
+    : company === "Top-Choice" ? "Top Choice" : company;
   const companyProducts = category === "General" ? typeProducts
     : typeProducts.filter((p) => selectedCompany && p.company === selectedCompany);
   const sizeProducts = companyProducts.filter((p) => !size || p.size === size);
@@ -203,7 +209,7 @@ export default function Home() {
     setItems((current) => [...current, { id: crypto.randomUUID(), product: selected, quantity }]);
     setRecentIds((current) => [selected.id, ...current.filter((id) => id !== selected.id)].slice(0, 5));
     setNotice(`${selected.name} added`);
-    setSection(""); setType(""); setCompany(""); setLength(""); setSize(""); setProductName(""); setQuantity(1);
+    setCategory(""); setSection(""); setType(""); setCompany(""); setLength(""); setSize(""); setProductName(""); setQuantity(1);
   }
   function updateQuantity(id: string, next: number) {
     if (!Number.isSafeInteger(next) || next < 1) return;
@@ -566,7 +572,7 @@ export default function Home() {
                       <p className={label}>Recently used</p>
                       <div className="mt-2.5 flex gap-2 overflow-x-auto pb-1">
                         {recent.map((p) => (
-                          <button key={p.id} type="button" onClick={() => { setCategory(p.category); setSection(p.section || ""); setType(p.type); setSize(p.size); setProductName(p.name); setCompany(p.company.startsWith("Top Choice Nigeria ") ? "Top Choice" : p.company); setLength(p.company.startsWith("Top Choice Nigeria ") ? p.company.slice("Top Choice Nigeria ".length) : ""); }} className="tap min-h-9 shrink-0 rounded-full border border-[#dcd9d0] bg-[#faf9f6] px-3.5 text-xs font-semibold text-[#0f3b6e] hover:border-[#0f3b6e] hover:bg-[#f1f5fa]">
+                          <button key={p.id} type="button" onClick={() => { setCategory(p.category); setSection(p.section || ""); setType(p.type); setSize(p.size); setProductName(p.name); setCompany(baseCompany(p.company)); setLength(p.company.startsWith("Top Choice Nigeria ") ? p.company.slice("Top Choice Nigeria ".length) : ""); }} className="tap min-h-9 shrink-0 rounded-full border border-[#dcd9d0] bg-[#faf9f6] px-3.5 text-xs font-semibold text-[#0f3b6e] hover:border-[#0f3b6e] hover:bg-[#f1f5fa]">
                             {p.name} · {p.size}
                           </button>
                         ))}
@@ -602,7 +608,7 @@ export default function Home() {
                       <div className="sm:col-span-2">
                         <p className={label}>Company</p>
                         <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3" role="group" aria-label="Company">
-                          {(category === "PVC" ? ["Top Choice", "Nigeria", "Foreign"] : ["Sanica", "Formul", "China", "Unspecified"])
+                          {(category === "PVC" ? ["Top-Choice", "Nigeria", "Foreign"] : ["Sanica", "Formul", "China", "Unspecified"])
                             .filter((value) => availableCompanies.includes(value)).map((value) => (
                               <button key={value} type="button" aria-pressed={company === value} onClick={() => { setCompany(value); setLength(""); setSize(""); setProductName(""); }} className={`tap min-h-12 rounded-xl border px-3 py-2 text-sm font-semibold ${company === value ? "border-[#0f3b6e] bg-[#edf4fb] text-[#0f3b6e]" : "border-[#dcd9d0] bg-[#fcfbf9] text-[#425466]"}`}>
                                 {value}
@@ -611,11 +617,11 @@ export default function Home() {
                         </div>
                       </div>
                     )}
-                    {category === "PVC" && section === "Pipes" && company === "Top Choice" && (
+                    {hasTopChoiceLengths && (
                       <div className="sm:col-span-2">
-                        <p className={label}>Pipe length</p>
-                        <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="Pipe length">
-                          {["Long", "Short"].map((value) => (
+                        <p className={label}>Top-Choice option</p>
+                        <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="Top-Choice option">
+                          {["Long", "Short"].filter((value) => typeProducts.some((p) => p.company === `Top Choice Nigeria ${value}`)).map((value) => (
                             <button key={value} type="button" aria-pressed={length === value} onClick={() => { setLength(value); setSize(""); setProductName(""); }} className={`tap min-h-12 rounded-xl border px-3 py-2 text-sm font-semibold ${length === value ? "border-[#0f3b6e] bg-[#edf4fb] text-[#0f3b6e]" : "border-[#dcd9d0] bg-[#fcfbf9] text-[#425466]"}`}>
                               {value}
                             </button>
@@ -699,7 +705,7 @@ export default function Home() {
                           <div className="flex justify-between gap-3">
                             <div className="min-w-0">
                               <strong className="block text-sm text-[#16263a]">{item.product.name}</strong>
-                              <p className="mt-0.5 text-xs text-[#5c6a78]">{item.product.type} · {item.product.size} · {item.product.company}</p>
+                              <p className="mt-0.5 text-xs text-[#5c6a78]">{item.product.type} · {item.product.size} · {formatCompany(item.product.company)}</p>
                             </div>
                             <strong className="shrink-0 text-sm tabular-nums text-[#0f3b6e]">{money(item.product.priceKobo * item.quantity)}</strong>
                           </div>
@@ -918,7 +924,7 @@ export default function Home() {
                   <div className="mt-4 rounded-xl border border-[#e7e5de] bg-[#faf9f6] px-4 py-3 text-xs text-[#425466]">
                     <p className="font-bold text-[#0f3b6e]">Expected headings</p>
                     <p className="mt-1 leading-relaxed">{EXCEL_TEMPLATE_HEADERS.join(" · ")}</p>
-                    <p className="mt-1 text-[#6d7b89]">Multi-brand price columns (Formul, Sanica, China, Top Choice Nigeria Long, Top Choice Nigeria Short, Nigeria, Foreign) are also supported automatically.</p>
+                    <p className="mt-1 text-[#6d7b89]">Multi-brand price columns (Sanica, Formul, China, Top-Choice Long, Top-Choice Short, Nigeria, Foreign) are also supported automatically.</p>
                   </div>
                   <label className="tap mt-5 block cursor-pointer rounded-xl border-2 border-dashed border-[#c9c5ba] bg-[#fcfbf9] p-6 text-center text-sm font-bold text-[#0f3b6e] hover:border-[#0f3b6e] hover:bg-[#f6f8fb]">
                     {uploadStatus.kind === "working" ? uploadStatus.message : "Select Excel file to import (.xlsx, .xls, .csv)"}
@@ -967,7 +973,7 @@ export default function Home() {
                           <div className="mt-3 grid gap-2">
                             {variants.filter((product) => product.priceKobo > 0).map((product) => (
                               <div key={product.id} className="flex items-center justify-between gap-3 border-t border-[#eceae4] pt-2 text-sm">
-                                <span className="text-[#425466]">{product.company}</span>
+                                <span className="text-[#425466]">{formatCompany(product.company)}</span>
                                 <span className="flex items-center gap-2">
                                   <strong className="tabular-nums text-[#0f3b6e]">{money(product.priceKobo)}</strong>
                                   <button type="button" onClick={() => { setEditingId(product.id); setPriceDraft(String(product.priceKobo / 100)); }} className="tap min-h-9 rounded-lg px-2.5 text-xs font-bold text-[#e04826] hover:bg-[#fff1ed]">Edit</button>

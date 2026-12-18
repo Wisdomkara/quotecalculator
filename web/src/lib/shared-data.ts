@@ -75,24 +75,36 @@ async function applyStartingPrices(catalog: Product[]) {
   );
   const pricedGroups = new Set(catalog.filter((product) => product.priceKobo > 0).map(identity));
   const unpricedGroups = new Set(unpriced.map(identity));
+  const existingGroups = new Set(catalog.map(identity));
   const existingVariants = new Set(catalog.map(variantIdentity));
   const legacyVariants = (workbookProducts as Product[]).filter((product) =>
     product.status === "Provisional" && unpricedGroups.has(identity(product)) &&
     !pricedGroups.has(identity(product)) && !existingVariants.has(variantIdentity(product)),
   );
-  const pvcEstimates = (workbookProducts as Product[]).filter((product) =>
-    product.category === "PVC" && product.status === "Provisional" &&
-    catalog.some((entry) => identity(entry) === identity(product)) &&
+  const obsoleteProvisional = catalog.filter((product) =>
+    product.status === "Provisional" && (
+      (product.category === "PVC" && product.section === "Fittings" && product.company === "Top Choice") ||
+      (product.category === "PPR" && product.company === "Unspecified")
+    ),
+  );
+  const obsoleteGroups = new Set(obsoleteProvisional.map(identity));
+  const additionalEstimates = (workbookProducts as Product[]).filter((product) =>
+    product.status === "Provisional" &&
+    (product.category === "PVC" || obsoleteGroups.has(identity(product))) &&
+    existingGroups.has(identity(product)) &&
     !existingVariants.has(variantIdentity(product)),
   );
-  let newPvcVariants = pvcEstimates;
-  if (pvcEstimates.length) {
-    const { data, error } = await client().from("products").select("id").in("id", pvcEstimates.map((product) => product.id));
-    errorMessage(error);
-    const knownIds = new Set((data as Array<{ id: string }>).map((row) => row.id));
-    newPvcVariants = pvcEstimates.filter((product) => !knownIds.has(product.id));
+  let newEstimates = additionalEstimates;
+  if (additionalEstimates.length) {
+    const knownIds = new Set<string>();
+    for (let i = 0; i < additionalEstimates.length; i += 100) {
+      const { data, error } = await client().from("products").select("id").in("id", additionalEstimates.slice(i, i + 100).map((product) => product.id));
+      errorMessage(error);
+      for (const row of data as Array<{ id: string }>) knownIds.add(row.id);
+    }
+    newEstimates = additionalEstimates.filter((product) => !knownIds.has(product.id));
   }
-  const newVariants = [...legacyVariants, ...newPvcVariants];
+  const newVariants = [...legacyVariants, ...newEstimates];
   const generalUpdates = catalog.filter((product) =>
     product.category === "General" && product.priceKobo === 0 && product.company === "Standard" && !product.status &&
     Object.prototype.hasOwnProperty.call(generalPrices, product.name),
@@ -102,7 +114,18 @@ async function applyStartingPrices(catalog: Product[]) {
     status: "Provisional",
     note: "Estimated starting price; replace with a confirmed amount",
   }));
-  if (!newVariants.length && !generalUpdates.length) return false;
+  const retiredProvisionalIds = obsoleteProvisional
+    .filter((product) => {
+      const group = identity(product);
+      return newVariants.some((entry) => identity(entry) === group && entry.company !== product.company) ||
+        catalog.some((entry) =>
+          identity(entry) === group &&
+          entry.company !== product.company &&
+          (product.category === "PVC" ? entry.company.startsWith("Top Choice Nigeria ") : ["Sanica", "Formul", "China"].includes(entry.company)),
+        );
+    })
+    .map((product) => product.id);
+  if (!newVariants.length && !generalUpdates.length && !retiredProvisionalIds.length) return false;
 
   for (let i = 0; i < newVariants.length; i += 100) {
     const { error } = await client().from("products")
@@ -119,6 +142,11 @@ async function applyStartingPrices(catalog: Product[]) {
   for (let i = 0; i < oldIds.length; i += 100) {
     const { error } = await client().from("products")
       .update({ removed_at: new Date().toISOString() }).in("id", oldIds.slice(i, i + 100)).eq("price_kobo", 0);
+    errorMessage(error);
+  }
+  for (let i = 0; i < retiredProvisionalIds.length; i += 100) {
+    const { error } = await client().from("products")
+      .update({ removed_at: new Date().toISOString() }).in("id", retiredProvisionalIds.slice(i, i + 100)).eq("status", "Provisional");
     errorMessage(error);
   }
   return true;

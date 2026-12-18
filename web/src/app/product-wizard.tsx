@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { identity, priceVariants, Product } from "@/lib/product";
+import { formatCompany, identity, priceVariants, Product } from "@/lib/product";
 
-type Key = "group" | "section" | "type" | "size" | "name" | "existing" | "summary" | `price:${string}`;
+type Key = "section" | "type" | "size" | "name" | "existing" | "summary" | `price:${string}`;
 export type WizardAnswers = { group: string; section: string; type: string; size: string; name: string; prices: Record<string, string> };
 type Answers = WizardAnswers;
 const empty: Answers = { group: "", section: "", type: "", size: "", name: "", prices: {} };
@@ -28,17 +28,14 @@ export default function ProductWizard({ catalog, onSave, onCancel }: {
   const keys: Key[] = ["section"];
   if (answers.section === "General") keys.push("name", "size");
   else if (answers.section) {
-    keys.push("group");
-    if (answers.group) {
-      if (answers.group === "PPR") keys.push("type");
-      if (answers.group === "PVC" || answers.type) {
-        keys.push("size");
-        if (answers.section === "Fittings") keys.push("name");
-      }
+    keys.push("type");
+    if (answers.type) {
+      keys.push("size");
+      if (answers.section === "Fittings") keys.push("name");
     }
   }
   const identityComplete = answers.group === "General" ? Boolean(answers.name && answers.size)
-    : Boolean(answers.section && answers.size && (answers.group === "PVC" || answers.type) && (answers.section === "Pipes" || answers.name));
+    : Boolean(answers.section && answers.type && answers.size && (answers.section === "Pipes" || answers.name));
   const normalized = {
     category: answers.group, section: answers.group === "General" ? "" : answers.section,
     type: answers.group === "General" ? answers.name : answers.group === "PVC" ? "PVC" : answers.type,
@@ -46,35 +43,34 @@ export default function ProductWizard({ catalog, onSave, onCancel }: {
     name: answers.group === "General" ? answers.name : answers.section === "Pipes" ? (answers.group === "PVC" ? "PVC Pipe" : "Pipe") : answers.name,
   };
   const existing = identityComplete ? catalog.filter((product) => identity(product) === identity(normalized)) : [];
-  const variants = identityComplete ? priceVariants(answers.group, answers.section) : [];
+  const variants = identityComplete ? priceVariants(answers.group) : [];
   if (identityComplete) {
     if (existing.length) keys.push("existing");
     keys.push(...variants.map((variant): Key => `price:${variant}`), "summary");
   }
   const stepIndex = Math.min(index, keys.length - 1);
   const current = keys[stepIndex];
-  const options = current === "type" ? unique(["PPR", "Threaded", "Gumming", "Clipping", ...catalog.filter((p) => p.category === answers.group && p.section === answers.section).map((p) => p.type)])
-    : current === "size" ? unique(catalog.filter((p) => p.category === answers.group && (answers.group === "General" || p.section === answers.section) && (answers.group !== "General" || p.name === answers.name)).map((p) => p.size))
+  const options = current === "type" ? [...new Set(["PPR", "PVC", "Threaded", "Gumming", "Clipping", ...catalog.filter((p) => p.section === answers.section).map((p) => p.category === "PVC" ? "PVC" : p.type)])]
+    : current === "size" ? unique(catalog.filter((p) => p.category === answers.group && (answers.group === "General" || (p.section === answers.section && p.type === answers.type)) && (answers.group !== "General" || p.name === answers.name)).map((p) => p.size))
       : current === "name" ? unique(catalog.filter((p) => p.category === answers.group && (answers.group === "General" || p.section === answers.section) && (answers.group === "General" || !answers.size || p.size === answers.size) && (!answers.type || answers.group !== "PPR" || p.type === answers.type)).map((p) => p.name))
         : [];
   const parsedPrices = Object.fromEntries(variants.map((variant) => [variant, toKobo(answers.prices[variant] || "")]));
   const hasPrice = Object.values(parsedPrices).some((value) => value !== null && value > 0);
   const invalidPrice = Object.values(parsedPrices).some((value) => value === 0);
 
-  function choose(key: "group" | "section" | "type" | "size" | "name", value: string) {
+  function choose(key: "section" | "type" | "size" | "name", value: string) {
     const clean = value.trim();
     if (!clean) return;
     const next: Answers = { ...answers, prices: {} };
-    if (key === "group") Object.assign(next, { group: clean, type: "", size: "", name: "" });
     if (key === "section") Object.assign(next, { section: clean, group: clean === "General" ? "General" : "", type: "", size: "", name: "" });
-    if (key === "type") Object.assign(next, { type: clean, size: "", name: "" });
+    if (key === "type") Object.assign(next, { group: clean === "PVC" ? "PVC" : "PPR", type: clean, size: "", name: "" });
     if (key === "size") Object.assign(next, { size: clean, name: next.group === "General" ? next.name : "" });
     if (key === "name") {
       next.name = clean;
       if (next.group === "General") next.size = "";
     }
     const complete = next.group === "General" ? Boolean(next.name && next.size)
-      : Boolean(next.section && next.size && (next.group === "PVC" || next.type) && (next.section === "Pipes" || next.name));
+      : Boolean(next.section && next.type && next.size && (next.section === "Pipes" || next.name));
     if (complete) {
       const normalizedNext = {
         category: next.group, section: next.group === "General" ? "" : next.section,
@@ -105,12 +101,11 @@ export default function ProductWizard({ catalog, onSave, onCancel }: {
     }));
     setError("");
   }
-  const question = current === "group" ? "PPR or PVC?"
-    : current === "section" ? "Which category?"
-      : current === "type" ? "Which PPR type?"
+  const question = current === "section" ? "Which category?"
+      : current === "type" ? "Which product type?"
         : current === "size" ? "What size?"
           : current === "name" ? "What product name?"
-            : current.startsWith("price:") ? `Price for ${current.slice(6)}?`
+            : current.startsWith("price:") ? `Price for ${formatCompany(current.slice(6))}?`
               : current === "existing" ? "This product already exists" : "Review new product";
 
   return (
@@ -130,16 +125,6 @@ export default function ProductWizard({ catalog, onSave, onCancel }: {
         </div>
 
         <div key={current} className="panel-enter">
-          {current === "group" && (
-            <div className="grid gap-3 sm:grid-cols-3">
-              {["PPR", "PVC"].map((group) => (
-                <button key={group} type="button" onClick={() => choose("group", group)} className="tap min-h-16 rounded-xl border border-[#dcd9d0] bg-[#fcfbf9] px-5 text-left font-bold text-[#0f3b6e] hover:border-[#0f3b6e] hover:bg-[#f1f5fa]">
-                  {group}
-                </button>
-              ))}
-            </div>
-          )}
-
           {current === "section" && (
             <div className="grid gap-3 sm:grid-cols-2">
               {["Pipes", "Fittings", "General"].map((section) => (
@@ -181,7 +166,7 @@ export default function ProductWizard({ catalog, onSave, onCancel }: {
               <div className="mt-4 grid gap-2">
                 {variants.map((variant) => (
                   <div key={variant} className="flex justify-between rounded-xl border border-[#eae8e1] bg-[#faf9f6] px-4 py-3 text-sm">
-                    <span>{variant}</span>
+                    <span>{formatCompany(variant)}</span>
                     <strong className="tabular-nums text-[#0f3b6e]">
                       {existing.find((p) => p.company === variant && p.priceKobo > 0) ? money(existing.find((p) => p.company === variant)!.priceKobo) : "Not sold"}
                     </strong>
@@ -218,7 +203,7 @@ export default function ProductWizard({ catalog, onSave, onCancel }: {
           {current === "summary" && (
             <div>
               <dl className="grid gap-2 text-sm">
-                {[["Group", answers.group], ...(answers.group === "General" ? [] : [["Section", answers.section]]), ...(answers.group === "PPR" ? [["Type", answers.type]] : []), ["Size", answers.size], ["Product", normalized.name]].map(([term, value]) => (
+                {[["Category", answers.section], ...(answers.group === "General" ? [] : [["Type", answers.type]]), ["Size", answers.size], ["Product", normalized.name]].map(([term, value]) => (
                   <div key={term} className="flex justify-between gap-4 border-b border-[#eceae4] py-2">
                     <dt className="text-[#5c6a78]">{term}</dt>
                     <dd className="text-right font-semibold text-[#16263a]">{value}</dd>
@@ -226,7 +211,7 @@ export default function ProductWizard({ catalog, onSave, onCancel }: {
                 ))}
                 {variants.map((variant) => (
                   <div key={variant} className="flex justify-between gap-4 border-b border-[#eceae4] py-2">
-                    <dt className="text-[#5c6a78]">{variant}</dt>
+                    <dt className="text-[#5c6a78]">{formatCompany(variant)}</dt>
                     <dd className="font-semibold tabular-nums text-[#0f3b6e]">{parsedPrices[variant] ? money(parsedPrices[variant]!) : "Not sold"}</dd>
                   </div>
                 ))}
