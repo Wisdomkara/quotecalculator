@@ -9,6 +9,7 @@ import { downloadExcelTemplate, EXCEL_TEMPLATE_HEADERS, ExcelParseResult, parseE
 import { supabase } from "@/lib/supabase";
 import SignIn from "./sign-in";
 import InstallAppButton from "./install-prompt";
+import { AiLoader } from "@/components/ui/ai-loader";
 
 const categories = ["Pipes", "Fittings", "General"];
 const productSection = (product: Product) => product.category === "General" ? "General" : product.section || "";
@@ -375,8 +376,8 @@ export default function Home() {
   const activePill = "bg-[#e04826] text-white shadow-[0_6px_18px_rgba(224,72,38,0.28)]";
   const idlePill = "text-[#425466] hover:bg-[#efede7] hover:text-[#0f3b6e]";
 
-  if (authStatus === "loading") return <main className="grid min-h-screen place-items-center text-sm font-semibold text-[#5c6a78]">Connecting to your workspace…</main>;
-  if (authStatus === "ready" && !ready) return <main className="grid min-h-screen place-items-center text-sm font-semibold text-[#5c6a78]">Loading your draft…</main>;
+  if (authStatus === "loading") return <AiLoader text="Loading" />;
+  if (authStatus === "ready" && !ready) return <AiLoader text="Loading" />;
   if (authStatus === "signed-out") return <SignIn />;
   if (authStatus === "denied") return <main className="grid min-h-screen place-items-center px-4 text-[#16263a]"><div className={`${card} panel-enter max-w-md text-center`}><h1 className="text-xl font-bold text-[#0f3b6e]">Access not approved</h1><p className="mt-3 text-sm text-[#5c6a78]">{authEmail} is not on the approved list. Ask the owner to add this email in Supabase.</p><button type="button" onClick={() => void supabase?.auth.signOut()} className="tap mt-6 min-h-12 rounded-xl bg-[#0f3b6e] px-6 text-sm font-bold text-white">Use another email</button></div></main>;
   if (authStatus === "error") return <main className="grid min-h-screen place-items-center px-4 text-[#16263a]"><div className={`${card} panel-enter max-w-md text-center`}><h1 className="text-xl font-bold text-[#0f3b6e]">Could not open the workspace</h1><p className="mt-3 break-words text-sm text-[#5c6a78]">{authError}</p><button type="button" onClick={() => window.location.reload()} className="tap mt-6 min-h-12 rounded-xl bg-[#0f3b6e] px-6 text-sm font-bold text-white">Try again</button></div></main>;
