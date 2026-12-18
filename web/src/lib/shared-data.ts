@@ -156,7 +156,7 @@ export async function saveProductVariants(catalog: Product[], base: Omit<Product
   const prior = catalog.filter((product) => identity(product) === identity(base));
   const next = Object.entries(prices).map(([company, priceKobo]) => ({
     ...base, id: prior.find((product) => product.company.trim().toLowerCase() === company.trim().toLowerCase())?.id || crypto.randomUUID(),
-    company, priceKobo, status: "Owner entered", note: "",
+    company, priceKobo, status: "Owner entered", note: base.note || "",
   }));
   const { error } = await client().from("products").upsert(next.map(toProductRow), { onConflict: "id" });
   errorMessage(error);

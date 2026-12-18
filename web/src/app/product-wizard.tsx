@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { formatCompany, identity, normalizeCompanyName, priceVariants, Product } from "@/lib/product";
+import { allCategories, formatCompany, identity, normalizeCompanyName, priceVariants, productGroup, Product } from "@/lib/product";
 import { BorderBeam } from "@/components/ui/border-beam";
 
 type StepKey = "section" | "type" | "name" | "sizes" | "companies" | "summary";
@@ -23,6 +23,7 @@ export type WizardSavePayload = {
   section: string;
   type: string;
   name: string;
+  note?: string;
   entries: Array<{ size: string; prices: Record<string, number> }>;
 };
 
@@ -83,15 +84,21 @@ export default function ProductWizard({
   const [answers, setAnswers] = useState<Answers>(createEmptyAnswers);
   const [index, setIndex] = useState(0);
   const [custom, setCustom] = useState("");
+  const [addingCategory, setAddingCategory] = useState(false);
+  const [newCategory, setNewCategory] = useState("");
   const [error, setError] = useState("");
 
+  const isPipeOrFitting = answers.section === "Pipes" || answers.section === "Fittings";
+  const isCustomCategory = Boolean(answers.section) && !isPipeOrFitting && answers.section !== "General";
+  const categoryOptions = allCategories(catalog);
+
   const keys: StepKey[] = ["section"];
-  if (answers.section === "General") {
-    keys.push("name", "sizes", "companies", "summary");
-  } else if (answers.section === "Pipes") {
+  if (answers.section === "Pipes") {
     keys.push("type", "sizes", "companies", "summary");
   } else if (answers.section === "Fittings") {
     keys.push("type", "name", "sizes", "companies", "summary");
+  } else if (answers.section) {
+    keys.push("name", "sizes", "companies", "summary");
   }
 
   const stepIndex = Math.min(index, keys.length - 1);
@@ -107,11 +114,13 @@ export default function ProductWizard({
         : answers.name;
 
   const resolvedType =
-    answers.group === "General"
-      ? answers.name
-      : answers.group === "PVC"
-        ? "PVC"
-        : answers.type;
+    isCustomCategory
+      ? answers.section
+      : answers.group === "General"
+        ? answers.name
+        : answers.group === "PVC"
+          ? "PVC"
+          : answers.type;
 
   const typeOptions = [
     ...new Set([
@@ -128,36 +137,42 @@ export default function ProductWizard({
 
   const nameOptions = unique(
     catalog
-      .filter(
-        (p) =>
-          p.category === answers.group &&
-          (answers.group === "General" || p.section === answers.section) &&
-          (!answers.type || answers.group !== "PPR" || p.type === answers.type),
+      .filter((p) =>
+        isPipeOrFitting
+          ? p.category === answers.group &&
+            p.section === answers.section &&
+            (!answers.type || answers.group !== "PPR" || p.type === answers.type)
+          : productGroup(p).toLowerCase() === answers.section.toLowerCase(),
       )
       .map((p) => p.name),
   );
 
   const sizeOptions = unique(
     catalog
-      .filter(
-        (p) =>
-          p.category === answers.group &&
-          (answers.group === "General" || (p.section === answers.section && p.type === answers.type)) &&
-          (answers.group !== "General" || p.name === answers.name),
+      .filter((p) =>
+        isPipeOrFitting
+          ? p.category === answers.group && p.section === answers.section && p.type === answers.type
+          : productGroup(p).toLowerCase() === answers.section.toLowerCase() &&
+            (!answers.name || p.name === answers.name),
       )
       .map((p) => p.size),
   );
 
   const suggestedCompanies = unique([
-    ...priceVariants(answers.group).map(formatCompany),
+    ...(isCustomCategory ? ["Standard"] : priceVariants(answers.group).map(formatCompany)),
     ...catalog
-      .filter((p) => p.category === answers.group && p.priceKobo > 0)
+      .filter((p) =>
+        isPipeOrFitting
+          ? p.category === answers.group && p.priceKobo > 0
+          : productGroup(p).toLowerCase() === answers.section.toLowerCase() && p.priceKobo > 0,
+      )
       .map((p) => formatCompany(p.company)),
   ]);
 
   function findExistingForSize(draft: Answers, sizeValue: string) {
     const cleanSize = sizeValue.trim();
     if (!cleanSize) return [];
+    const customCat = Boolean(draft.section) && draft.section !== "Pipes" && draft.section !== "Fittings" && draft.section !== "General";
     const name =
       draft.group === "General"
         ? draft.name
@@ -167,11 +182,13 @@ export default function ProductWizard({
             : "Pipe"
           : draft.name;
     const type =
-      draft.group === "General"
-        ? draft.name
-        : draft.group === "PVC"
-          ? "PVC"
-          : draft.type;
+      customCat
+        ? draft.section
+        : draft.group === "General"
+          ? draft.name
+          : draft.group === "PVC"
+            ? "PVC"
+            : draft.type;
     const target = {
       category: draft.group,
       section: draft.group === "General" ? "" : draft.section,
@@ -187,13 +204,17 @@ export default function ProductWizard({
     if (!clean) return;
     const next: Answers = { ...answers };
     if (key === "section") {
+      const matched = categoryOptions.find((option) => option.toLowerCase() === clean.toLowerCase()) || clean;
+      const isBuiltInPipeOrFitting = matched === "Pipes" || matched === "Fittings";
       Object.assign(next, {
-        section: clean,
-        group: clean === "General" ? "General" : "",
+        section: matched,
+        group: isBuiltInPipeOrFitting ? "" : "General",
         type: "",
         name: "",
         sizes: [makeSizeEntry()],
       });
+      setAddingCategory(false);
+      setNewCategory("");
     } else if (key === "type") {
       Object.assign(next, {
         group: clean === "PVC" ? "PVC" : "PPR",
@@ -372,6 +393,7 @@ export default function ProductWizard({
         section: answers.section,
         type: resolvedType,
         name: resolvedName,
+        note: isCustomCategory ? "Custom category" : "",
         entries,
       },
       error: "",
@@ -432,17 +454,66 @@ export default function ProductWizard({
 
           <div key={current} className="panel-enter">
             {current === "section" && (
-              <div className="grid gap-3 sm:grid-cols-3">
-                {["Pipes", "Fittings", "General"].map((section) => (
+              <div>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {categoryOptions.map((section) => (
+                    <button
+                      key={section}
+                      type="button"
+                      onClick={() => chooseSimple("section", section)}
+                      className="tap min-h-16 rounded-xl border border-[#dcd9d0] bg-[#fcfbf9] px-5 text-left font-bold text-[#0f3b6e] hover:border-[#0f3b6e] hover:bg-[#f1f5fa]"
+                    >
+                      {section}
+                    </button>
+                  ))}
                   <button
-                    key={section}
                     type="button"
-                    onClick={() => chooseSimple("section", section)}
-                    className="tap min-h-16 rounded-xl border border-[#dcd9d0] bg-[#fcfbf9] px-5 text-left font-bold text-[#0f3b6e] hover:border-[#0f3b6e] hover:bg-[#f1f5fa]"
+                    aria-expanded={addingCategory}
+                    onClick={() => { setAddingCategory((open) => !open); setError(""); }}
+                    className={`tap flex min-h-16 items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 text-sm font-bold ${
+                      addingCategory
+                        ? "border-[#e04826] bg-[#fff1ed] text-[#e04826]"
+                        : "border-[#0f3b6e]/50 bg-[#f6f9fd] text-[#0f3b6e] hover:border-[#0f3b6e] hover:bg-[#edf4fb]"
+                    }`}
                   >
-                    {section}
+                    <span>+ Add new category</span>
                   </button>
-                ))}
+                </div>
+
+                {addingCategory && (
+                  <div className="panel-enter mt-4 rounded-xl border border-[#e3e1da] bg-[#faf9f6] p-4">
+                    <label className="block text-sm font-semibold text-[#2d3e50]">
+                      New category name
+                      <input
+                        autoFocus
+                        value={newCategory}
+                        onChange={(event) => setNewCategory(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" && newCategory.trim()) chooseSimple("section", newCategory);
+                        }}
+                        placeholder="e.g. Sanitary Wares, Pumps, Valves"
+                        className="mt-2 h-12 w-full rounded-xl border border-[#dcd9d0] bg-white px-4 text-base outline-none transition focus:border-[#0f3b6e] focus:ring-3 focus:ring-[#0f3b6e]/12"
+                      />
+                    </label>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={!newCategory.trim()}
+                        onClick={() => chooseSimple("section", newCategory)}
+                        className="tap min-h-11 rounded-xl bg-[#0f3b6e] px-5 text-sm font-bold text-white hover:bg-[#0c2f59] disabled:bg-[#b5bec7]"
+                      >
+                        Use this category
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setAddingCategory(false); setNewCategory(""); }}
+                        className="tap min-h-11 rounded-xl border border-[#dcd9d0] px-4 text-sm font-semibold text-[#5c6a78] hover:bg-white"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 

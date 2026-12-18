@@ -12,6 +12,34 @@ export type Product = {
 };
 
 export const groups = ["PPR", "PVC", "General"] as const;
+export const DEFAULT_CATEGORIES = ["Pipes", "Fittings", "General"] as const;
+
+export function productGroup(product: Pick<Product, "category" | "section" | "type" | "name" | "note">) {
+  if (product.category !== "General") return product.section || product.category;
+  const cleanType = product.type.trim();
+  if (
+    cleanType &&
+    (cleanType.toLowerCase() !== product.name.trim().toLowerCase() || product.note === "Custom category")
+  ) {
+    return cleanType;
+  }
+  return "General";
+}
+
+export function allCategories(catalog: Product[]) {
+  const defaults: string[] = [...DEFAULT_CATEGORIES];
+  const seen = new Set(defaults.map((value) => value.toLowerCase()));
+  const custom: string[] = [];
+  for (const product of catalog) {
+    const group = productGroup(product);
+    const key = group.toLowerCase();
+    if (group && !seen.has(key)) {
+      seen.add(key);
+      custom.push(group);
+    }
+  }
+  return [...defaults, ...custom.sort((a, b) => a.localeCompare(b))];
+}
 export const priceVariants = (group: string) =>
   group === "PPR" ? ["Sanica", "Formul", "China"]
     : group === "PVC" ? ["Top Choice Nigeria Long", "Top Choice Nigeria Short", "Nigeria", "Foreign"]
