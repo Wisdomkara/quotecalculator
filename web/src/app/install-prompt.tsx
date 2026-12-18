@@ -68,19 +68,20 @@ export default function InstallAppButton({ variant = "header" }: { variant?: "he
         className={
           variant === "sidebar"
             ? "tap flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#0f3b6e] bg-white/80 px-3.5 text-xs font-bold text-[#0f3b6e] hover:bg-white"
-            : "tap flex min-h-9 items-center gap-1.5 rounded-xl bg-[#0f3b6e] px-3 text-xs font-bold text-white shadow-xs hover:bg-[#0c2f59]"
+            : "tap flex min-h-10 items-center gap-1.5 rounded-xl bg-[#0f3b6e] px-2.5 sm:px-3 text-xs font-bold text-white shadow-xs hover:bg-[#0c2f59]"
         }
       >
-        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <svg viewBox="0 0 24 24" className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
           <polyline points="7 10 12 15 17 10" />
           <line x1="12" y1="15" x2="12" y2="3" />
         </svg>
-        <span>Install app</span>
+        <span className={variant === "header" ? "hidden sm:inline" : ""}>Install app</span>
+        {variant === "header" && <span className="sm:hidden">Install</span>}
       </button>
 
       {showIosHelp && (
-        <div role="status" className="arch-card panel-enter absolute right-0 top-12 z-50 w-64 rounded-2xl p-4 text-left text-xs text-[#2d3e50] shadow-xl">
+        <div role="status" className="arch-card panel-enter absolute right-0 top-12 z-50 w-[min(18rem,calc(100vw-2rem))] rounded-2xl p-4 text-left text-xs text-[#2d3e50] shadow-xl">
           <p className="font-bold text-[#0f3b6e]">Install on iPhone / iPad</p>
           <p className="mt-1.5 leading-relaxed text-[#5c6a78]">
             Tap the <strong>Share</strong> button in Safari, then choose <strong>Add to Home Screen</strong>.

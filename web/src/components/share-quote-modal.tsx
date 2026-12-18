@@ -58,11 +58,16 @@ export default function ShareQuoteModal({
   }, [quote]);
 
   useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, [onClose]);
 
   async function handleNativeShare() {
@@ -149,9 +154,10 @@ export default function ShareQuoteModal({
         className="panel-enter w-full max-w-lg"
       >
         <BorderBeam size="md" colorVariant="colorful" borderRadius={20} className="block w-full">
-          <div className="arch-card max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl">
+          <div className="arch-card max-h-[88dvh] overflow-y-auto overscroll-contain rounded-t-3xl sm:rounded-2xl">
             <div className="brand-rule w-full" aria-hidden="true" />
-            <div className="p-5 sm:p-6">
+            <div className="mx-auto mt-2.5 h-1.5 w-10 rounded-full bg-[#dcd9d0] sm:hidden" aria-hidden="true" />
+            <div className="p-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-[11px] font-bold uppercase tracking-[.16em] text-[#e04826]">Share quotation</p>

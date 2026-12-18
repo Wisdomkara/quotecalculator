@@ -115,7 +115,7 @@ export function ThemeToggle({ variant = "header" }: { variant?: "header" | "side
       aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
       title={isDark ? "Switch to light mode" : "Switch to dark mode"}
       onClick={toggleTheme}
-      className="tap inline-flex min-h-9 items-center gap-2 rounded-xl border border-[#e3e1da] bg-[#faf9f6] px-2.5 text-xs font-bold text-[#425466] hover:border-[#0f3b6e] hover:text-[#0f3b6e] dark:border-[#243652] dark:bg-[#162338] dark:text-[#dbe7f5] dark:hover:border-[#60a5fa]"
+      className="tap inline-flex min-h-10 min-w-10 items-center justify-center gap-2 rounded-xl border border-[#e3e1da] bg-[#faf9f6] px-2.5 text-xs font-bold text-[#425466] hover:border-[#0f3b6e] hover:text-[#0f3b6e] dark:border-[#243652] dark:bg-[#162338] dark:text-[#dbe7f5] dark:hover:border-[#60a5fa]"
     >
       {isDark ? (
         <svg viewBox="0 0 24 24" className="size-4 text-[#f59e0b]" fill="none" stroke="currentColor" strokeWidth="2">

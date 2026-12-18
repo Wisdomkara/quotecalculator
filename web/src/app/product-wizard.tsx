@@ -435,7 +435,7 @@ export default function ProductWizard({
     <BorderBeam size="md" colorVariant="colorful" borderRadius={16} className="block w-full">
       <div className="arch-card panel-enter overflow-hidden rounded-2xl">
         <div className="h-1.5 w-full bg-[#e04826]" aria-hidden="true" />
-        <div className="p-5 sm:p-7">
+        <div className="p-4 sm:p-7">
           <div className="mb-6 flex items-center justify-between gap-3">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-[.16em] text-[#e04826]">
@@ -455,13 +455,13 @@ export default function ProductWizard({
           <div key={current} className="panel-enter">
             {current === "section" && (
               <div>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
                   {categoryOptions.map((section) => (
                     <button
                       key={section}
                       type="button"
                       onClick={() => chooseSimple("section", section)}
-                      className="tap min-h-16 rounded-xl border border-[#dcd9d0] bg-[#fcfbf9] px-5 text-left font-bold text-[#0f3b6e] hover:border-[#0f3b6e] hover:bg-[#f1f5fa]"
+                      className="tap min-h-15 rounded-xl border border-[#dcd9d0] bg-[#fcfbf9] px-4 text-left text-sm font-bold text-[#0f3b6e] hover:border-[#0f3b6e] hover:bg-[#f1f5fa] sm:min-h-16 sm:px-5 sm:text-base"
                     >
                       {section}
                     </button>
@@ -470,7 +470,7 @@ export default function ProductWizard({
                     type="button"
                     aria-expanded={addingCategory}
                     onClick={() => { setAddingCategory((open) => !open); setError(""); }}
-                    className={`tap flex min-h-16 items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 text-sm font-bold ${
+                    className={`tap flex min-h-15 items-center justify-center gap-1.5 rounded-xl border-2 border-dashed px-3 text-center text-xs font-bold sm:min-h-16 sm:px-4 sm:text-sm ${
                       addingCategory
                         ? "border-[#e04826] bg-[#fff1ed] text-[#e04826]"
                         : "border-[#0f3b6e]/50 bg-[#f6f9fd] text-[#0f3b6e] hover:border-[#0f3b6e] hover:bg-[#edf4fb]"
@@ -495,19 +495,19 @@ export default function ProductWizard({
                         className="mt-2 h-12 w-full rounded-xl border border-[#dcd9d0] bg-white px-4 text-base outline-none transition focus:border-[#0f3b6e] focus:ring-3 focus:ring-[#0f3b6e]/12"
                       />
                     </label>
-                    <div className="mt-3 flex flex-wrap gap-2">
+                    <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                       <button
                         type="button"
                         disabled={!newCategory.trim()}
                         onClick={() => chooseSimple("section", newCategory)}
-                        className="tap min-h-11 rounded-xl bg-[#0f3b6e] px-5 text-sm font-bold text-white hover:bg-[#0c2f59] disabled:bg-[#b5bec7]"
+                        className="tap min-h-12 w-full rounded-xl bg-[#0f3b6e] px-5 text-sm font-bold text-white hover:bg-[#0c2f59] disabled:bg-[#b5bec7] sm:min-h-11 sm:w-auto"
                       >
                         Use this category
                       </button>
                       <button
                         type="button"
                         onClick={() => { setAddingCategory(false); setNewCategory(""); }}
-                        className="tap min-h-11 rounded-xl border border-[#dcd9d0] px-4 text-sm font-semibold text-[#5c6a78] hover:bg-white"
+                        className="tap min-h-11 w-full rounded-xl border border-[#dcd9d0] px-4 text-sm font-semibold text-[#5c6a78] hover:bg-white sm:w-auto"
                       >
                         Cancel
                       </button>
@@ -547,7 +547,7 @@ export default function ProductWizard({
                   type="button"
                   disabled={!custom.trim()}
                   onClick={() => chooseSimple(current, custom)}
-                  className="tap mt-3 min-h-12 rounded-xl bg-[#0f3b6e] px-5 text-sm font-bold text-white hover:bg-[#0c2f59] disabled:bg-[#b5bec7]"
+                  className="tap mt-3 min-h-12 w-full rounded-xl bg-[#0f3b6e] px-5 text-sm font-bold text-white hover:bg-[#0c2f59] disabled:bg-[#b5bec7] sm:w-auto"
                 >
                   Use this {current}
                 </button>
@@ -614,18 +614,18 @@ export default function ProductWizard({
                   ))}
                 </div>
 
-                <div className="mt-4 flex flex-wrap items-center gap-3">
+                <div className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-3">
                   <button
                     type="button"
                     onClick={addSizeRow}
-                    className="tap min-h-11 rounded-xl border border-[#0f3b6e] bg-white px-4 text-sm font-bold text-[#0f3b6e] hover:bg-[#f1f5fa]"
+                    className="tap min-h-12 w-full rounded-xl border border-[#0f3b6e] bg-white px-4 text-sm font-bold text-[#0f3b6e] hover:bg-[#f1f5fa] sm:min-h-11 sm:w-auto"
                   >
                     + Add another size
                   </button>
                   <button
                     type="button"
                     onClick={proceedFromSizes}
-                    className="tap min-h-12 rounded-xl bg-[#0f3b6e] px-6 text-sm font-bold text-white hover:bg-[#0c2f59]"
+                    className="tap min-h-12 w-full rounded-xl bg-[#0f3b6e] px-6 text-sm font-bold text-white hover:bg-[#0c2f59] sm:w-auto"
                   >
                     Next: Companies &amp; Prices →
                   </button>
@@ -755,7 +755,7 @@ export default function ProductWizard({
                 <button
                   type="button"
                   onClick={proceedFromCompanies}
-                  className="tap min-h-12 rounded-xl bg-[#0f3b6e] px-6 text-sm font-bold text-white hover:bg-[#0c2f59]"
+                  className="tap min-h-12 w-full rounded-xl bg-[#0f3b6e] px-6 text-sm font-bold text-white hover:bg-[#0c2f59] sm:w-auto"
                 >
                   Review &amp; Save →
                 </button>
@@ -796,18 +796,18 @@ export default function ProductWizard({
                   ))}
                 </div>
 
-                <div className="mt-5 flex gap-3">
+                <div className="mt-5 flex flex-col gap-2.5 sm:flex-row sm:gap-3">
                   <button
                     type="button"
                     onClick={() => onSave(summaryPayload)}
-                    className="tap min-h-12 rounded-xl bg-[#0f3b6e] px-6 text-sm font-bold text-white hover:bg-[#0c2f59]"
+                    className="tap min-h-12 w-full rounded-xl bg-[#0f3b6e] px-6 text-sm font-bold text-white hover:bg-[#0c2f59] sm:w-auto"
                   >
                     Save {summaryPayload.entries.length > 1 ? `all ${summaryPayload.entries.length} sizes` : "product"}
                   </button>
                   <button
                     type="button"
                     onClick={() => setIndex(0)}
-                    className="tap min-h-12 rounded-xl border border-[#0f3b6e] px-5 text-sm font-bold text-[#0f3b6e] hover:bg-[#f1f5fa]"
+                    className="tap min-h-12 w-full rounded-xl border border-[#0f3b6e] px-5 text-sm font-bold text-[#0f3b6e] hover:bg-[#f1f5fa] sm:w-auto"
                   >
                     Edit
                   </button>

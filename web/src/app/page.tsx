@@ -26,9 +26,9 @@ function parseNaira(value: string) {
   return Number.isSafeInteger(amount) ? amount : null;
 }
 
-const field = "mt-2 h-12 w-full rounded-xl border border-[#dcd9d0] bg-[#fcfbf9] px-3.5 text-sm sm:text-base text-[#16263a] outline-none transition focus:border-[#0f3b6e] focus:bg-white focus:ring-3 focus:ring-[#0f3b6e]/12 disabled:bg-[#f2f1ec] disabled:text-[#98a2ac]";
+const field = "mt-2 h-12 w-full rounded-xl border border-[#dcd9d0] bg-[#fcfbf9] px-3.5 text-base text-[#16263a] outline-none transition focus:border-[#0f3b6e] focus:bg-white focus:ring-3 focus:ring-[#0f3b6e]/12 disabled:bg-[#f2f1ec] disabled:text-[#98a2ac]";
 const label = "block text-xs font-bold uppercase tracking-[.08em] text-[#5c6a78]";
-const card = "arch-card rounded-2xl p-5 sm:p-6";
+const card = "arch-card rounded-2xl p-4 sm:p-6";
 
 function NavIcon({ kind, className = "size-5" }: { kind: "quote" | "products" | "history" | "upload" | "add"; className?: string }) {
   if (kind === "quote") return <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.9"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="8" y1="13" x2="16" y2="13" /><line x1="8" y1="17" x2="13" y2="17" /></svg>;
@@ -173,9 +173,14 @@ export default function Home() {
 
   useEffect(() => {
     if (!sidebarOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    if (window.innerWidth < 1024) document.body.style.overflow = "hidden";
     const close = (event: KeyboardEvent) => { if (event.key === "Escape") setSidebarOpen(false); };
     window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", close);
+    };
   }, [sidebarOpen]);
 
   const categories = allCategories(catalog);
@@ -444,7 +449,7 @@ export default function Home() {
         role={sidebarOpen ? "dialog" : undefined}
         aria-modal={sidebarOpen || undefined}
         aria-label="Product and quote menu"
-        className={`glass-sidebar fixed inset-y-0 left-0 z-50 flex w-[min(84vw,310px)] flex-col overflow-y-auto p-5 transition-transform duration-300 ease-out motion-reduce:transition-none lg:z-30 lg:w-72 lg:translate-x-0 lg:border-r lg:border-[#e3e1da] lg:bg-white/92 lg:shadow-none ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}`}
+        className={`glass-sidebar fixed inset-y-0 left-0 z-50 flex w-[min(84vw,310px)] flex-col overflow-y-auto overscroll-contain p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] transition-transform duration-300 ease-out motion-reduce:transition-none lg:z-30 lg:w-72 lg:translate-x-0 lg:border-r lg:border-[#e3e1da] lg:bg-white/92 lg:pb-5 lg:shadow-none ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}`}
       >
         <div className="mb-6 flex items-center justify-between">
           <button type="button" onClick={() => goToTab("home")} className="tap flex items-center gap-2.5 text-left">
@@ -515,23 +520,23 @@ export default function Home() {
       <div className="lg:pl-72">
         {/* Top Architectural Navigation Bar */}
         <header className="sticky top-0 z-20 bg-white/92 backdrop-blur-md">
-          <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center gap-2.5">
+          <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6 lg:px-8">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
               <button
                 type="button"
                 aria-label="Open menu"
                 aria-expanded={sidebarOpen}
                 onClick={() => setSidebarOpen(true)}
-                className="tap grid size-10 place-items-center rounded-xl border border-[#e3e1da] bg-[#faf9f6] text-lg text-[#0f3b6e] hover:bg-[#f1f0ea] lg:hidden"
+                className="tap grid size-10 shrink-0 place-items-center rounded-xl border border-[#e3e1da] bg-[#faf9f6] text-lg text-[#0f3b6e] hover:bg-[#f1f0ea] lg:hidden"
               >
                 ☰
               </button>
-              <button type="button" onClick={() => goToTab("home")} className="tap flex items-center gap-2.5 text-left lg:hidden">
-                <span className="grid size-9 place-items-center rounded-xl bg-[#0f3b6e] text-white shadow-xs">
+              <button type="button" onClick={() => goToTab("home")} className="tap flex min-w-0 items-center gap-2 text-left sm:gap-2.5 lg:hidden">
+                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#0f3b6e] text-white shadow-xs">
                   <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" /></svg>
                 </span>
-                <span className="leading-tight">
-                  <strong className="block text-sm font-bold tracking-tight text-[#0f3b6e] sm:text-base">Crystal Water</strong>
+                <span className="min-w-0 leading-tight">
+                  <strong className="block truncate text-sm font-bold tracking-tight text-[#0f3b6e] sm:text-base">Crystal Water</strong>
                   <span className="hidden text-[11px] font-semibold text-[#6d7b89] sm:block">Quotation Maker</span>
                 </span>
               </button>
@@ -540,13 +545,13 @@ export default function Home() {
               </span>
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
               <ThemeToggle variant="header" />
               <InstallAppButton variant="header" />
               <span className="hidden max-w-48 truncate rounded-full border border-[#e3e1da] bg-[#faf9f6] px-3 py-1.5 text-xs font-semibold text-[#5c6a78] md:block">
                 {authRole} · {authEmail}
               </span>
-              <button type="button" onClick={() => void supabase?.auth.signOut()} className="tap min-h-9 rounded-xl border border-[#e3e1da] bg-white px-3 text-xs font-bold text-[#425466] hover:border-[#0f3b6e] hover:text-[#0f3b6e]">
+              <button type="button" onClick={() => void supabase?.auth.signOut()} className="tap hidden min-h-10 items-center rounded-xl border border-[#e3e1da] bg-white px-3 text-xs font-bold text-[#425466] hover:border-[#0f3b6e] hover:text-[#0f3b6e] sm:inline-flex">
                 Sign out
               </button>
             </div>
@@ -554,7 +559,7 @@ export default function Home() {
           <div className="brand-rule w-full" aria-hidden="true" />
         </header>
 
-        <main className="mx-auto max-w-6xl px-4 pb-44 pt-6 sm:px-6 lg:px-8 lg:pb-16 lg:pt-9">
+        <main className="mx-auto max-w-6xl px-3.5 pb-[calc(11.5rem+env(safe-area-inset-bottom))] pt-5 sm:px-6 sm:pt-6 lg:px-8 lg:pb-16 lg:pt-9">
         <div key={`${tab}-${productMode}`} className="panel-enter">
           <div className="mb-6 lg:mb-8">
             {tab !== "home" && (
@@ -956,8 +961,8 @@ export default function Home() {
                         </strong>
                       </div>
                       <div className="mt-4 flex flex-wrap gap-2">
-                        <button type="button" onClick={() => downloadSavedPdf(quote)} className="tap min-h-10 rounded-xl bg-[#0f3b6e] px-4 text-xs font-bold text-white hover:bg-[#0c2f59]">Download PDF</button>
-                        <button type="button" onClick={() => setShareTarget({ quote, isSaved: true })} className="tap inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[#e04826] px-4 text-xs font-bold text-white shadow-xs hover:bg-[#c83d1e]">
+                        <button type="button" onClick={() => downloadSavedPdf(quote)} className="tap min-h-11 rounded-xl bg-[#0f3b6e] px-4 text-xs font-bold text-white hover:bg-[#0c2f59]">Download PDF</button>
+                        <button type="button" onClick={() => setShareTarget({ quote, isSaved: true })} className="tap inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#e04826] px-4 text-xs font-bold text-white shadow-xs hover:bg-[#c83d1e]">
                           <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.2">
                             <circle cx="18" cy="5" r="3" />
                             <circle cx="6" cy="12" r="3" />
@@ -967,8 +972,8 @@ export default function Home() {
                           </svg>
                           Share
                         </button>
-                        <button type="button" onClick={() => copyQuote(quote)} className="tap min-h-10 rounded-xl border border-[#0f3b6e] px-4 text-xs font-bold text-[#0f3b6e] hover:bg-[#f1f5fa]">Copy to new quote</button>
-                        <button type="button" onClick={() => { if (window.confirm(`Clear the saved quote for ${quote.customer}?`)) void clearSavedQuotes([quote.id]); }} className="tap min-h-10 rounded-xl px-3 text-xs font-semibold text-[#c82829] hover:bg-[#fff1ed]">Clear</button>
+                        <button type="button" onClick={() => copyQuote(quote)} className="tap min-h-11 rounded-xl border border-[#0f3b6e] px-4 text-xs font-bold text-[#0f3b6e] hover:bg-[#f1f5fa]">Copy to new quote</button>
+                        <button type="button" onClick={() => { if (window.confirm(`Clear the saved quote for ${quote.customer}?`)) void clearSavedQuotes([quote.id]); }} className="tap min-h-11 rounded-xl px-3 text-xs font-semibold text-[#c82829] hover:bg-[#fff1ed]">Clear</button>
                       </div>
                     </article>
                   </BorderBeam>
@@ -1086,10 +1091,13 @@ export default function Home() {
                               )}
                             </div>
                             {variants.some((product) => product.id === editingId) && (
-                              <div className="panel-enter mt-4 flex gap-2">
+                              <div className="panel-enter mt-4 flex flex-col gap-2 sm:flex-row">
                                 <label className="sr-only" htmlFor="price-edit">New price</label>
-                                <input id="price-edit" className={`${field} mt-0`} inputMode="decimal" value={priceDraft} onChange={(e) => setPriceDraft(e.target.value)} />
-                                <button type="button" onClick={() => updatePrice(editingId)} className="tap rounded-xl bg-[#0f3b6e] px-4 text-sm font-bold text-white hover:bg-[#0c2f59]">Save</button>
+                                <input id="price-edit" className={`${field} mt-0 flex-1`} inputMode="decimal" value={priceDraft} onChange={(e) => setPriceDraft(e.target.value)} />
+                                <div className="flex gap-2">
+                                  <button type="button" onClick={() => updatePrice(editingId)} className="tap min-h-11 flex-1 rounded-xl bg-[#0f3b6e] px-4 text-sm font-bold text-white hover:bg-[#0c2f59] sm:flex-none">Save</button>
+                                  <button type="button" onClick={() => setEditingId("")} className="tap min-h-11 rounded-xl border border-[#dcd9d0] px-3 text-xs font-bold text-[#5c6a78] hover:bg-[#f4f2ec]">Cancel</button>
+                                </div>
                               </div>
                             )}
                           </article>
@@ -1124,15 +1132,35 @@ export default function Home() {
       {/* Mobile Floating Total Pill + Bottom Navigation */}
       <div className="fixed inset-x-0 bottom-0 z-30 lg:hidden">
         {tab === "quote" && (
-          <div className="px-4 pb-2.5">
-            <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#0f3b6e] px-4 py-3 text-white shadow-[0_12px_30px_rgba(15,59,110,0.35)]">
-              <div>
-                <span className="block text-[10px] font-bold uppercase tracking-[.14em] text-[#bfd3ea]">Total</span>
-                <strong className="text-base tabular-nums">{money(total)}</strong>
+          <div className="px-3 pb-2">
+            <div className="flex items-center justify-between gap-2.5 rounded-2xl bg-[#0f3b6e] px-3.5 py-2.5 text-white shadow-[0_12px_30px_rgba(15,59,110,0.35)]">
+              <div className="min-w-0">
+                <span className="block text-[10px] font-bold uppercase tracking-[.14em] text-[#bfd3ea]">
+                  Total · {items.length} {items.length === 1 ? "item" : "items"}
+                </span>
+                <strong className="block truncate text-base tabular-nums">{money(total)}</strong>
               </div>
-              <a href="#review-heading" className="tap rounded-xl bg-white px-4 py-2 text-xs font-bold text-[#0f3b6e] shadow-xs">
-                View PDF →
-              </a>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {customer.trim() && items.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={openDraftShare}
+                    aria-label="Share quotation"
+                    className="tap grid size-9 place-items-center rounded-xl bg-[#e04826] text-white shadow-xs"
+                  >
+                    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2">
+                      <circle cx="18" cy="5" r="3" />
+                      <circle cx="6" cy="12" r="3" />
+                      <circle cx="18" cy="19" r="3" />
+                      <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+                      <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+                    </svg>
+                  </button>
+                )}
+                <a href="#review-heading" className="tap flex min-h-9 items-center rounded-xl bg-white px-3.5 text-xs font-bold text-[#0f3b6e] shadow-xs">
+                  Review →
+                </a>
+              </div>
             </div>
           </div>
         )}
