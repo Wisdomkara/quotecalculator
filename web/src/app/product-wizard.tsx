@@ -53,7 +53,6 @@ export default function ProductWizard({ catalog, onSave, onCancel }: {
   }
   const stepIndex = Math.min(index, keys.length - 1);
   const current = keys[stepIndex];
-  const progress = Math.round(((stepIndex + 1) / Math.max(keys.length, 1)) * 100);
   const options = current === "type" ? unique(["PPR", "Threaded", "Gumming", "Clipping", ...catalog.filter((p) => p.category === answers.group && p.section === answers.section).map((p) => p.type)])
     : current === "size" ? unique(catalog.filter((p) => p.category === answers.group && (answers.group === "General" || p.section === answers.section) && (answers.group !== "General" || p.name === answers.name)).map((p) => p.size))
       : current === "name" ? unique(catalog.filter((p) => p.category === answers.group && (answers.group === "General" || p.section === answers.section) && (answers.group === "General" || !answers.size || p.size === answers.size) && (!answers.type || answers.group !== "PPR" || p.type === answers.type)).map((p) => p.name))
@@ -116,14 +115,12 @@ export default function ProductWizard({ catalog, onSave, onCancel }: {
 
   return (
     <div className="arch-card panel-enter overflow-hidden rounded-2xl">
-      <div className="h-1.5 w-full bg-[#eeece6]">
-        <div className="h-full bg-[#e04826] transition-all duration-300 ease-out" style={{ width: `${progress}%` }} />
-      </div>
+      <div className="h-1.5 w-full bg-[#e04826]" aria-hidden="true" />
       <div className="p-5 sm:p-7">
         <div className="mb-6 flex items-center justify-between gap-3">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[.16em] text-[#e04826]">
-              Add New Product · Step {stepIndex + 1} of {keys.length}
+              Add New Product · Step {stepIndex + 1}
             </p>
             <h3 className="mt-1.5 text-xl font-bold text-[#0f3b6e]">{question}</h3>
           </div>
