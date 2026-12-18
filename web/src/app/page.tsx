@@ -6,7 +6,7 @@ import ProductWizard, { WizardSavePayload } from "./product-wizard";
 import { allCategories, formatCompany, identity, productGroup, Product } from "@/lib/product";
 import { ApprovedRole, changeProductPrice, Charge, importProducts, Item, loadApproval, loadSharedData, removeProductVariants, removeQuotes, saveProductVariants, saveQuote, SavedQuote } from "@/lib/shared-data";
 import { downloadExcelTemplate, EXCEL_TEMPLATE_HEADERS, ExcelParseResult, parseExcelProducts } from "@/lib/excel-import";
-import { supabase } from "@/lib/supabase";
+import { clearStoredApprovedEmail, getStoredApprovedEmail, isSupabaseConfigured } from "@/lib/supabase";
 import SignIn from "./sign-in";
 import InstallAppButton from "./install-prompt";
 import { ThemeToggle } from "./theme-provider";
@@ -54,11 +54,11 @@ export default function Home() {
   const [uploadPreview, setUploadPreview] = useState<ExcelParseResult | null>(null);
   const [uploadStatus, setUploadStatus] = useState<{ kind: "idle" | "working" | "done" | "error"; message: string }>({ kind: "idle", message: "" });
   const [ready, setReady] = useState(false);
-  const [authStatus, setAuthStatus] = useState<"loading" | "signed-out" | "denied" | "ready" | "error">(supabase ? "loading" : "error");
+  const [authStatus, setAuthStatus] = useState<"loading" | "signed-out" | "denied" | "ready" | "error">(isSupabaseConfigured ? "loading" : "error");
   const [authEmail, setAuthEmail] = useState("");
   const [authRole, setAuthRole] = useState<ApprovedRole | null>(null);
   const [authUserId, setAuthUserId] = useState("");
-  const [authError, setAuthError] = useState(supabase ? "" : "Supabase settings are missing for this deployment.");
+  const [authError, setAuthError] = useState(isSupabaseConfigured ? "" : "Supabase settings are missing for this deployment.");
   const [saving, setSaving] = useState(false);
   const [quoteGroup, setQuoteGroup] = useState("");
   const [category, setCategory] = useState("");
@@ -79,50 +79,80 @@ export default function Home() {
   const [shareTarget, setShareTarget] = useState<{ quote: SavedQuote; isSaved: boolean } | null>(null);
 
   useEffect(() => {
-    const client = supabase;
-    if (!client) return;
+    if (!isSupabaseConfigured) return;
     let active = true;
-    let request = 0;
-    let workspaceUserId = "";
-    const refresh = async () => {
-      const current = ++request;
+    const bootstrap = async () => {
+      const savedEmail = getStoredApprovedEmail();
+      if (!savedEmail) {
+        setAuthStatus("signed-out");
+        setAuthEmail("");
+        setAuthRole(null);
+        setAuthUserId("");
+        setReady(false);
+        setCatalog([]);
+        setHistory([]);
+        return;
+      }
       try {
-        const { data: sessionData, error: sessionError } = await client.auth.getSession();
-        if (sessionError) throw sessionError;
-        const { data, error } = sessionData.session ? await client.auth.getUser() : { data: { user: null }, error: null };
-        if (error) throw error;
-        if (!active || current !== request) return;
-        if (!data.user?.email) {
-          workspaceUserId = "";
-          setAuthStatus("signed-out"); setAuthEmail(""); setAuthRole(null); setAuthUserId(""); setReady(false);
-          setCatalog([]); setHistory([]); return;
-        }
-        const email = data.user.email.toLowerCase();
-        setAuthEmail(email);
-        const role = await loadApproval(email);
-        if (!active || current !== request) return;
+        setAuthEmail(savedEmail);
+        const role = await loadApproval(savedEmail);
+        if (!active) return;
         if (!role) {
-          workspaceUserId = "";
-          setAuthStatus("denied"); setAuthRole(null); setAuthUserId(""); setReady(false);
-          setCatalog([]); setHistory([]); return;
+          clearStoredApprovedEmail();
+          setAuthStatus("denied");
+          setAuthRole(null);
+          setAuthUserId("");
+          setReady(false);
+          setCatalog([]);
+          setHistory([]);
+          return;
         }
-        if (workspaceUserId === data.user.id) return;
         const shared = await loadSharedData();
-        if (!active || current !== request) return;
-        setCatalog(shared.products); setHistory(shared.quotes);
-        workspaceUserId = data.user.id;
-        setAuthRole(role); setAuthUserId(data.user.id); setAuthStatus("ready");
+        if (!active) return;
+        setCatalog(shared.products);
+        setHistory(shared.quotes);
+        setAuthRole(role);
+        setAuthUserId(savedEmail);
+        setAuthStatus("ready");
       } catch (error) {
-        if (!active || current !== request) return;
-        if (workspaceUserId) return;
+        if (!active) return;
         setAuthError(error instanceof Error ? error.message : "Could not connect to Supabase.");
         setAuthStatus("error");
       }
     };
-    void refresh();
-    const { data: listener } = client.auth.onAuthStateChange(() => { window.setTimeout(() => void refresh(), 0); });
-    return () => { active = false; listener.subscription.unsubscribe(); };
+    void bootstrap();
+    return () => { active = false; };
   }, []);
+
+  async function handleSignedIn(email: string, role: ApprovedRole) {
+    setAuthStatus("loading");
+    setAuthEmail(email);
+    setAuthError("");
+    try {
+      const shared = await loadSharedData();
+      setCatalog(shared.products);
+      setHistory(shared.quotes);
+      setAuthRole(role);
+      setAuthUserId(email);
+      setAuthStatus("ready");
+    } catch (error) {
+      clearStoredApprovedEmail();
+      setAuthError(error instanceof Error ? error.message : "Could not load workspace data.");
+      setAuthStatus("error");
+    }
+  }
+
+  function signOut() {
+    clearStoredApprovedEmail();
+    setSidebarOpen(false);
+    setAuthStatus("signed-out");
+    setAuthEmail("");
+    setAuthRole(null);
+    setAuthUserId("");
+    setReady(false);
+    setCatalog([]);
+    setHistory([]);
+  }
 
   useEffect(() => {
     if (!authUserId) return;
@@ -432,8 +462,8 @@ export default function Home() {
 
   if (authStatus === "loading") return <AiLoader text="Loading" />;
   if (authStatus === "ready" && !ready) return <AiLoader text="Loading" />;
-  if (authStatus === "signed-out") return <SignIn />;
-  if (authStatus === "denied") return <main className="grid min-h-screen place-items-center px-4 text-[#16263a]"><BorderBeam size="md" colorVariant="colorful" borderRadius={16} className="block w-full max-w-md"><div className={`${card} panel-enter text-center`}><h1 className="text-xl font-bold text-[#0f3b6e]">Access not approved</h1><p className="mt-3 text-sm text-[#5c6a78]">{authEmail} is not on the approved list. Ask the owner to add this email in Supabase.</p><button type="button" onClick={() => void supabase?.auth.signOut()} className="tap mt-6 min-h-12 rounded-xl bg-[#0f3b6e] px-6 text-sm font-bold text-white">Use another email</button></div></BorderBeam></main>;
+  if (authStatus === "signed-out") return <SignIn onSignedIn={(email, role) => void handleSignedIn(email, role)} />;
+  if (authStatus === "denied") return <main className="grid min-h-screen place-items-center px-4 text-[#16263a]"><BorderBeam size="md" colorVariant="colorful" borderRadius={16} className="block w-full max-w-md"><div className={`${card} panel-enter text-center`}><h1 className="text-xl font-bold text-[#0f3b6e]">Access not approved</h1><p className="mt-3 text-sm text-[#5c6a78]">{authEmail} is not on the approved list. Ask the owner to add this email in Supabase.</p><button type="button" onClick={signOut} className="tap mt-6 min-h-12 rounded-xl bg-[#0f3b6e] px-6 text-sm font-bold text-white">Use another email</button></div></BorderBeam></main>;
   if (authStatus === "error") return <main className="grid min-h-screen place-items-center px-4 text-[#16263a]"><BorderBeam size="md" colorVariant="colorful" borderRadius={16} className="block w-full max-w-md"><div className={`${card} panel-enter text-center`}><h1 className="text-xl font-bold text-[#0f3b6e]">Could not open the workspace</h1><p className="mt-3 break-words text-sm text-[#5c6a78]">{authError}</p><button type="button" onClick={() => window.location.reload()} className="tap mt-6 min-h-12 rounded-xl bg-[#0f3b6e] px-6 text-sm font-bold text-white">Try again</button></div></BorderBeam></main>;
 
   return (
@@ -510,7 +540,7 @@ export default function Home() {
           <ThemeToggle variant="sidebar" />
           <InstallAppButton variant="sidebar" />
           <p className="truncate text-xs font-semibold text-[#5c6a78]">{authRole} · {authEmail}</p>
-          <button type="button" onClick={() => void supabase?.auth.signOut()} className="tap min-h-10 w-full rounded-xl border border-[#dcd9d0] bg-white/75 text-xs font-bold text-[#425466] hover:bg-white">
+          <button type="button" onClick={signOut} className="tap min-h-10 w-full rounded-xl border border-[#dcd9d0] bg-white/75 text-xs font-bold text-[#425466] hover:bg-white">
             Sign out
           </button>
         </div>
@@ -551,7 +581,7 @@ export default function Home() {
               <span className="hidden max-w-48 truncate rounded-full border border-[#e3e1da] bg-[#faf9f6] px-3 py-1.5 text-xs font-semibold text-[#5c6a78] md:block">
                 {authRole} · {authEmail}
               </span>
-              <button type="button" onClick={() => void supabase?.auth.signOut()} className="tap hidden min-h-10 items-center rounded-xl border border-[#e3e1da] bg-white px-3 text-xs font-bold text-[#425466] hover:border-[#0f3b6e] hover:text-[#0f3b6e] sm:inline-flex">
+              <button type="button" onClick={signOut} className="tap hidden min-h-10 items-center rounded-xl border border-[#e3e1da] bg-white px-3 text-xs font-bold text-[#425466] hover:border-[#0f3b6e] hover:text-[#0f3b6e] sm:inline-flex">
                 Sign out
               </button>
             </div>

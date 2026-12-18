@@ -1,6 +1,6 @@
 import { identity, Product } from "@/lib/product";
 import { ImportedProduct, variantIdentity } from "@/lib/excel-import";
-import { supabase } from "@/lib/supabase";
+import { getStoredApprovedEmail, getSupabaseClient } from "@/lib/supabase";
 import workbookProducts from "@/data/price-list.json";
 import generalPrices from "@/data/general-prices.json";
 
@@ -15,9 +15,10 @@ type ProductRow = {
 };
 type QuoteRow = { id: string; customer: string; contact: string; items: Item[]; charges: Charge[]; saved_at: string };
 
-const client = () => {
-  if (!supabase) throw new Error("Supabase is not configured for this deployment.");
-  return supabase;
+const client = (emailOverride?: string) => {
+  const instance = getSupabaseClient(emailOverride);
+  if (!instance) throw new Error("Supabase is not configured for this deployment.");
+  return instance;
 };
 const errorMessage = (error: { message: string } | null) => {
   if (error) throw new Error(error.message);
@@ -35,8 +36,9 @@ const toProductRow = (product: Product) => ({
 });
 
 export async function loadApproval(email: string) {
-  const { data, error } = await client().from("approved_emails")
-    .select("role, active").eq("email", email.trim().toLowerCase()).maybeSingle();
+  const clean = email.trim().toLowerCase();
+  const { data, error } = await client(clean).from("approved_emails")
+    .select("role, active").eq("email", clean).maybeSingle();
   errorMessage(error);
   return data?.active ? data.role as ApprovedRole : null;
 }
@@ -229,8 +231,13 @@ export async function importProducts(catalog: Product[], imported: ImportedProdu
 
 export async function saveQuote(quote: SavedQuote) {
   const { error } = await client().from("quotes").insert({
-    id: quote.id, customer: quote.customer, contact: quote.contact,
-    items: quote.items, charges: quote.charges, saved_at: quote.savedAt,
+    id: quote.id,
+    customer: quote.customer,
+    contact: quote.contact,
+    items: quote.items,
+    charges: quote.charges,
+    saved_at: quote.savedAt,
+    created_by_email: getStoredApprovedEmail(),
   });
   errorMessage(error);
 }
