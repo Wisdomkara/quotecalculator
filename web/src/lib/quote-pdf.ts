@@ -28,13 +28,14 @@ const accent = rgb(0.88, 0.28, 0.15);
 const white = rgb(1, 1, 1);
 
 const pageWidth = 595.28;
+const pageHeight = 841.89;
 const left = 42;
 const right = 553;
 const contentWidth = right - left;
-const tableTop = 532;
+const calcTableTop = 706;
 const baseRowHeight = 28;
 const twoLineRowHeight = 38;
-const safeBottom = 166;
+const calcSafeBottom = 74;
 
 const price = (kobo: number) =>
   `NGN ${(kobo / 100).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -176,7 +177,7 @@ function drawSignatureImage(page: PDFPage, sigImage: PDFImage | null, centerX: n
   });
 }
 
-function drawTableHeader(page: PDFPage, bold: PDFFont, topY = tableTop) {
+function drawTableHeader(page: PDFPage, bold: PDFFont, topY = calcTableTop) {
   const headerH = 30;
   page.drawRectangle({ x: left, y: topY, width: contentWidth, height: headerH, color: navy });
   centered(page, "S/N", 56, topY + 11, bold, 9, white);
@@ -356,43 +357,45 @@ export async function buildQuotePdfFromAssets(
   centered(coverPage, "Authorized Signature", sigCenterX, sigLineY - 13, bold, 9, navy);
 
   // =========================================================================
-  // PAGES 2+: BOLD CALCULATION PAGES
+  // PAGES 2+: PLAIN A4 BOLD CALCULATION PAGES (no letterhead — cover page only)
   // =========================================================================
-  async function addCalcPage(heading: string) {
-    const [page] = await document.copyPages(template, [0]);
-    document.addPage(page);
+  function addCalcPage(heading: string) {
+    const page = document.addPage([pageWidth, pageHeight]);
     pages.push(page);
-    stampLetterheadHeader(page, bold, referenceNumber, shortDate);
 
-    page.drawText(heading, { x: left, y: 614, font: bold, size: 15.5, color: navy });
+    page.drawText(heading, { x: left, y: 786, font: bold, size: 16, color: navy });
     if (referenceNumber) {
-      rightAligned(page, `Ref: ${referenceNumber}`, right, 616, bold, 9.5, accent);
+      rightAligned(page, `Ref: ${referenceNumber}`, right, 788, bold, 10, accent);
     }
-    page.drawText(`For: ${clipped(recipient, bold, 9.5, 315)}`, {
+    page.drawText(`For: ${clipped(recipient, bold, 10, 325)}`, {
       x: left,
-      y: 595,
+      y: 766,
       font: bold,
-      size: 9.5,
+      size: 10,
       color: ink,
     });
-    rightAligned(page, fullDate, right, 595, bold, 9, muted);
+    rightAligned(page, fullDate, right, 766, bold, 9.5, muted);
 
     const subLineParts = [address, quote.contact].filter((v) => v && v.trim()).join("  |  ");
     if (subLineParts) {
-      page.drawText(clipped(subLineParts, regular, 9, contentWidth), {
+      page.drawText(clipped(subLineParts, regular, 9.2, contentWidth), {
         x: left,
-        y: 580,
+        y: 750,
         font: regular,
-        size: 9,
+        size: 9.2,
         color: muted,
       });
     }
+
+    // Crisp divider rule separating plain page header from table
+    page.drawLine({ start: { x: left, y: 742 }, end: { x: right, y: 742 }, thickness: 1.5, color: navy });
+    page.drawLine({ start: { x: left, y: 739.5 }, end: { x: right, y: 739.5 }, thickness: 0.9, color: accent });
     return page;
   }
 
-  let page = await addCalcPage("QUOTATION SCHEDULE");
-  drawTableHeader(page, bold, tableTop);
-  let y = tableTop;
+  let page = addCalcPage("QUOTATION SCHEDULE");
+  drawTableHeader(page, bold, calcTableTop);
+  let y = calcTableTop;
   let rowOnPage = 0;
 
   for (let i = 0; i < quote.items.length; i++) {
@@ -403,11 +406,11 @@ export async function buildQuotePdfFromAssets(
     const descLines = wrapText(descriptionRaw, bold, 9.5, 188, 2);
     const currentRowHeight = descLines.length > 1 ? twoLineRowHeight : baseRowHeight;
 
-    if (y - currentRowHeight < safeBottom) {
-      rightAligned(page, "Continued on next page...", right, y - 14, bold, 8.5, muted);
-      page = await addCalcPage("QUOTATION SCHEDULE (CONTINUED)");
-      drawTableHeader(page, bold, tableTop);
-      y = tableTop;
+    if (y - currentRowHeight < calcSafeBottom) {
+      rightAligned(page, "Continued on next page...", right, y - 16, bold, 8.5, muted);
+      page = addCalcPage("QUOTATION SCHEDULE (CONTINUED)");
+      drawTableHeader(page, bold, calcTableTop);
+      y = calcTableTop;
       rowOnPage = 0;
     }
 
@@ -444,14 +447,14 @@ export async function buildQuotePdfFromAssets(
 
   // Summary block height calculation (Subtotal + Charges + optional VAT + Grand Total)
   const extraRows = quote.charges.length + (vatKobo > 0 ? 1 : 0);
-  const totalsBlockHeight = 30 + extraRows * 22 + 76;
+  const totalsBlockHeight = 30 + extraRows * 22 + 86;
 
-  if (y - totalsBlockHeight < safeBottom) {
-    rightAligned(page, "Totals continued on next page...", right, y - 14, bold, 8.5, muted);
-    page = await addCalcPage("QUOTATION SUMMARY");
-    page.drawRectangle({ x: left, y: 534, width: contentWidth, height: 28, color: navy });
-    page.drawText("SUMMARY & ADDITIONAL CHARGES", { x: left + 12, y: 544, font: bold, size: 9.5, color: white });
-    y = 534;
+  if (y - totalsBlockHeight < calcSafeBottom) {
+    rightAligned(page, "Totals continued on next page...", right, y - 16, bold, 8.5, muted);
+    page = addCalcPage("QUOTATION SUMMARY");
+    page.drawRectangle({ x: left, y: calcTableTop, width: contentWidth, height: 28, color: navy });
+    page.drawText("SUMMARY & ADDITIONAL CHARGES", { x: left + 12, y: calcTableTop + 10, font: bold, size: 9.5, color: white });
+    y = calcTableTop;
   }
 
   const summaryStartY = y;
@@ -461,10 +464,10 @@ export async function buildQuotePdfFromAssets(
   rightAligned(page, price(materialsTotal), right - 6, y, bold, 10, navy);
 
   for (const charge of quote.charges) {
-    if (y - 24 < safeBottom + 56) {
+    if (y - 24 < calcSafeBottom + 60) {
       rightAligned(page, "Continued on next page...", right, y - 16, bold, 8.5, muted);
-      page = await addCalcPage("QUOTATION SUMMARY (CONTINUED)");
-      y = 556;
+      page = addCalcPage("QUOTATION SUMMARY (CONTINUED)");
+      y = calcTableTop + 14;
     }
     y -= 22;
     rightAligned(page, clipped(charge.label, bold, 10, 220), 436, y, bold, 10, muted);
@@ -472,19 +475,19 @@ export async function buildQuotePdfFromAssets(
   }
 
   if (vatKobo > 0) {
-    if (y - 24 < safeBottom + 56) {
+    if (y - 24 < calcSafeBottom + 60) {
       rightAligned(page, "Continued on next page...", right, y - 16, bold, 8.5, muted);
-      page = await addCalcPage("QUOTATION SUMMARY (CONTINUED)");
-      y = 556;
+      page = addCalcPage("QUOTATION SUMMARY (CONTINUED)");
+      y = calcTableTop + 14;
     }
     y -= 22;
     rightAligned(page, "VAT", 436, y, bold, 10, muted);
     rightAligned(page, price(vatKobo), right - 6, y, bold, 10, ink);
   }
 
-  if (y - 64 < safeBottom) {
-    page = await addCalcPage("QUOTATION SUMMARY (CONTINUED)");
-    y = 556;
+  if (y - 68 < calcSafeBottom) {
+    page = addCalcPage("QUOTATION SUMMARY (CONTINUED)");
+    y = calcTableTop + 14;
   }
 
   y -= 14;
@@ -514,7 +517,7 @@ export async function buildQuotePdfFromAssets(
 
   // Automatic Signature block on the left side alongside the totals/Grand Total box so it never orphans onto a blank page
   const finalSigCenterX = left + 96;
-  const finalSigLineY = Math.max(safeBottom + 18, Math.min(grandTotalBoxBottom + 2, summaryStartY - 70));
+  const finalSigLineY = Math.max(calcSafeBottom + 20, Math.min(grandTotalBoxBottom + 2, summaryStartY - 70));
   drawSignatureImage(page, signatureImage, finalSigCenterX, finalSigLineY + 3, 136, 56);
   page.drawLine({
     start: { x: finalSigCenterX - 80, y: finalSigLineY },
@@ -529,7 +532,8 @@ export async function buildQuotePdfFromAssets(
 
   const pageCount = pages.length;
   pages.forEach((entry, index) => {
-    centered(entry, `Page ${index + 1} of ${pageCount}`, pageWidth / 2, 140, bold, 8.5, muted);
+    const pageNumY = index === 0 ? 140 : 36;
+    centered(entry, `Page ${index + 1} of ${pageCount}`, pageWidth / 2, pageNumY, bold, 8.5, muted);
   });
 
   return document.save();
