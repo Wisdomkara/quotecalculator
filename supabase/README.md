@@ -4,7 +4,7 @@ The app uses SQL-approved email + password sign-in with bcrypt hashing and 30-da
 
 ## Apply the database setup
 
-1. Run `migrations/20261217143303_shared_catalog_and_auth.sql`, `migrations/20261217145548_allow_software_developer_role.sql`, and `migrations/20261218111000_approved_email_password_auth.sql` in order in the project's SQL Editor.
+1. Run `migrations/20261217143303_shared_catalog_and_auth.sql`, `migrations/20261217145548_allow_software_developer_role.sql`, `migrations/20261218111000_approved_email_password_auth.sql`, and `migrations/20261219020000_quote_cover_vat_ref_and_staff_management.sql` in order in the project's SQL Editor.
 2. Run `seed.sql` once to load the supplied PPR and PVC prices and provisional General product prices. It inserts 839 catalogue variants and does not overwrite existing IDs.
 3. In **Authentication → Hooks**, ensure the **Before User Created** hook is disabled (no Auth emails or signup hooks are needed).
 4. In Vercel, set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for the web app. `web/env.example` shows the variable names. These are browser-safe values; do not add a secret or service role key to the frontend.

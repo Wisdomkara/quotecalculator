@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import { makeQuotePdf } from "@/lib/quote-pdf";
 import ProductWizard, { WizardSavePayload } from "./product-wizard";
-import { allCategories, formatCompany, identity, productGroup, Product } from "@/lib/product";
-import { ApprovedRole, AuthSession, changeProductPrice, Charge, getCurrentSession, importProducts, Item, loadSharedData, removeProductVariants, removeQuotes, saveProductVariants, saveQuote, SavedQuote, signOutSession } from "@/lib/shared-data";
+import { allCategories, compareSizes, formatCompany, formatSize, identity, productGroup, Product } from "@/lib/product";
+import { ApprovedRole, AuthSession, changeProductPrice, Charge, formatFallbackReference, generateQuoteReference, getCurrentSession, importProducts, Item, loadSharedData, removeProductVariants, removeQuotes, saveProductVariants, saveQuote, SavedQuote, signOutSession } from "@/lib/shared-data";
+import { formatFullDate, quoteFileName, quoteTotals } from "@/lib/quote-share";
 import { downloadExcelTemplate, EXCEL_TEMPLATE_HEADERS, ExcelParseResult, parseExcelProducts } from "@/lib/excel-import";
 import { clearStoredSession, getStoredSessionToken, isSupabaseConfigured } from "@/lib/supabase";
 import SignIn from "./sign-in";
@@ -13,6 +15,15 @@ import { ThemeToggle } from "./theme-provider";
 import { AiLoader } from "@/components/ui/ai-loader";
 import { BorderBeam } from "@/components/ui/border-beam";
 import ShareQuoteModal from "@/components/share-quote-modal";
+import StaffAccessPanel from "@/components/staff-access-panel";
+
+function todayDateInput() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
 
 const baseCompany = (company: string) =>
   company.startsWith("Top Choice Nigeria ") || company === "Top Choice" || company === "Top-Choice"
@@ -30,16 +41,17 @@ const field = "mt-2 h-12 w-full rounded-xl border border-[#dcd9d0] bg-[#fcfbf9] 
 const label = "block text-xs font-bold uppercase tracking-[.08em] text-[#5c6a78]";
 const card = "arch-card rounded-2xl p-4 sm:p-6";
 
-function NavIcon({ kind, className = "size-5" }: { kind: "quote" | "products" | "history" | "upload" | "add"; className?: string }) {
+function NavIcon({ kind, className = "size-5" }: { kind: "quote" | "products" | "history" | "upload" | "add" | "staff"; className?: string }) {
   if (kind === "quote") return <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.9"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="8" y1="13" x2="16" y2="13" /><line x1="8" y1="17" x2="13" y2="17" /></svg>;
   if (kind === "products") return <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.9"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" /><polyline points="3.27 6.96 12 12.01 20.73 6.96" /><line x1="12" y1="22.08" x2="12" y2="12" /></svg>;
   if (kind === "history") return <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.9"><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 15" /></svg>;
   if (kind === "upload") return <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.9"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" /></svg>;
+  if (kind === "staff") return <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.9"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>;
   return <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>;
 }
 
 export default function Home() {
-  const [tab, setTab] = useState<"home" | "quote" | "history" | "products">("home");
+  const [tab, setTab] = useState<"home" | "quote" | "history" | "products" | "staff">("home");
   const [productMode, setProductMode] = useState<"category" | "choose" | "wizard" | "upload">("category");
   const [productCategory, setProductCategory] = useState("Pipes");
   const [productSearch, setProductSearch] = useState("");
@@ -73,8 +85,14 @@ export default function Home() {
   const [charges, setCharges] = useState<Charge[]>([]);
   const [chargeLabel, setChargeLabel] = useState("Labour");
   const [chargeAmount, setChargeAmount] = useState("");
+  const [vatAmount, setVatAmount] = useState("");
+  const [projectTitle, setProjectTitle] = useState("");
   const [customer, setCustomer] = useState("");
+  const [address, setAddress] = useState("");
+  const [quoteDate, setQuoteDate] = useState("");
+  const [preparedBy, setPreparedBy] = useState("");
   const [contact, setContact] = useState("");
+  const [draftRefNumber, setDraftRefNumber] = useState("");
   const [notice, setNotice] = useState("");
   const [shareTarget, setShareTarget] = useState<{ quote: SavedQuote; isSaved: boolean } | null>(null);
 
@@ -162,14 +180,24 @@ export default function Home() {
     const timer = window.setTimeout(() => {
       try {
         const stored = localStorage.getItem(`quotation-maker-draft-${authUserId}`);
+        const savedPreparedBy = localStorage.getItem(`quotation-maker-prepared-by-${authUserId}`) || "";
         if (stored) {
           const data = JSON.parse(stored);
-          setCustomer(data.customer || ""); setContact(data.contact || "");
+          setProjectTitle(data.projectTitle || "");
+          setCustomer(data.customer || "");
+          setAddress(data.address || "");
+          setQuoteDate(data.quoteDate || todayDateInput());
+          setPreparedBy(typeof data.preparedBy === "string" ? data.preparedBy : savedPreparedBy);
+          setContact(data.contact || "");
+          setVatAmount(data.vatAmount || "");
+          setDraftRefNumber(data.draftRefNumber || "");
           setItems(Array.isArray(data.items) ? data.items : []);
           setCharges(Array.isArray(data.charges) ? data.charges : []);
           setRecentIds(Array.isArray(data.recentIds) ? data.recentIds : []);
         } else {
-          setCustomer(""); setContact(""); setItems([]); setCharges([]); setRecentIds([]);
+          setProjectTitle(""); setCustomer(""); setAddress(""); setQuoteDate(todayDateInput());
+          setPreparedBy(savedPreparedBy); setContact(""); setVatAmount(""); setDraftRefNumber("");
+          setItems([]); setCharges([]); setRecentIds([]);
         }
       } catch { /* A damaged local draft is ignored. */ }
       setReady(true);
@@ -180,9 +208,15 @@ export default function Home() {
   useEffect(() => {
     if (!ready || !authUserId) return;
     try {
-      localStorage.setItem(`quotation-maker-draft-${authUserId}`, JSON.stringify({ customer, contact, items, charges, recentIds }));
+      localStorage.setItem(
+        `quotation-maker-draft-${authUserId}`,
+        JSON.stringify({ projectTitle, customer, address, quoteDate, preparedBy, contact, vatAmount, draftRefNumber, items, charges, recentIds }),
+      );
+      if (preparedBy.trim()) {
+        localStorage.setItem(`quotation-maker-prepared-by-${authUserId}`, preparedBy);
+      }
     } catch { window.setTimeout(() => setNotice("Device storage is full; this draft was not saved."), 0); }
-  }, [ready, authUserId, recentIds, customer, contact, items, charges]);
+  }, [ready, authUserId, recentIds, projectTitle, customer, address, quoteDate, preparedBy, contact, vatAmount, draftRefNumber, items, charges]);
 
   useEffect(() => {
     if (authStatus !== "ready") return;
@@ -253,9 +287,18 @@ export default function Home() {
     ? pricedVariants[0]
     : pricedVariants.find((p) => p.company === selectedCompany);
   const materialsTotal = items.reduce((sum, item) => sum + item.product.priceKobo * item.quantity, 0);
-  const total = materialsTotal + charges.reduce((sum, charge) => sum + charge.amountKobo, 0);
+  const vatKobo = parseNaira(vatAmount.trim()) || 0;
+  const total = materialsTotal + charges.reduce((sum, charge) => sum + charge.amountKobo, 0) + vatKobo;
+  const parsedQuoteYear = quoteDate ? Number.parseInt(quoteDate.slice(0, 4), 10) : NaN;
+  const displayRefNumber = draftRefNumber || (
+    Number.isFinite(parsedQuoteYear)
+      ? formatFallbackReference(history, parsedQuoteYear)
+      : "Auto"
+  );
+  const canManageStaff = authRole === "owner" || authRole === "software-developer";
 
-  function goToTab(nextTab: "home" | "quote" | "history" | "products", nextMode?: "category" | "choose" | "wizard" | "upload") {
+  function goToTab(nextTab: "home" | "quote" | "history" | "products" | "staff", nextMode?: "category" | "choose" | "wizard" | "upload") {
+    if (nextTab === "staff" && !canManageStaff) return;
     setTab(nextTab);
     if (nextMode) setProductMode(nextMode);
     setSidebarOpen(false);
@@ -286,7 +329,8 @@ export default function Home() {
     setChargeAmount(""); setNotice("Charge added");
   }
   function clearQuote() {
-    setCustomer(""); setContact(""); setItems([]); setCharges([]);
+    setProjectTitle(""); setCustomer(""); setAddress(""); setQuoteDate(todayDateInput());
+    setContact(""); setVatAmount(""); setDraftRefNumber(""); setItems([]); setCharges([]);
     setQuoteGroup(""); setCategory(""); setSection(""); setType(""); setCompany(""); setLength(""); setSize(""); setProductName(""); setQuantity(1);
     setChargeLabel("Labour"); setChargeAmount("");
   }
@@ -297,30 +341,64 @@ export default function Home() {
     link.href = url; link.download = name; document.body.appendChild(link); link.click(); link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
+  async function ensureDraftReference() {
+    if (draftRefNumber) return draftRefNumber;
+    const assigned = await generateQuoteReference(history, quoteDate);
+    setDraftRefNumber(assigned);
+    return assigned;
+  }
   async function generatePdf() {
     if (!customer.trim() || items.length === 0 || saving) return;
-    const saved: SavedQuote = { id: crypto.randomUUID(), customer: customer.trim(), contact, items, charges, savedAt: new Date().toISOString() };
     setSaving(true);
     try {
+      const referenceNumber = await ensureDraftReference();
+      const saved: SavedQuote = {
+        id: crypto.randomUUID(),
+        referenceNumber,
+        customer: customer.trim(),
+        contact: contact.trim(),
+        projectTitle: projectTitle.trim(),
+        address: address.trim(),
+        quoteDate: quoteDate || todayDateInput(),
+        preparedBy: preparedBy.trim(),
+        vatKobo,
+        items,
+        charges,
+        savedAt: new Date().toISOString(),
+      };
       const bytes = await makeQuotePdf(saved);
       await saveQuote(saved);
       setHistory((current) => [saved, ...current]);
-      downloadPdf(bytes, `quotation-${saved.id.slice(0, 8)}.pdf`);
+      downloadPdf(bytes, quoteFileName(saved));
       clearQuote();
       setTab("history");
       window.scrollTo({ top: 0, behavior: "smooth" });
-      setNotice("PDF downloaded and quotation saved to History");
+      setNotice(`PDF downloaded (${referenceNumber}) and saved to History`);
     } catch (error) { setNotice(`Could not save this quotation: ${error instanceof Error ? error.message : "Please try again."}`); }
     finally { setSaving(false); }
   }
   async function downloadSavedPdf(saved: SavedQuote) {
-    try { downloadPdf(await makeQuotePdf(saved), `quotation-${saved.id.slice(0, 8)}.pdf`); }
+    try { downloadPdf(await makeQuotePdf(saved), quoteFileName(saved)); }
     catch { setNotice("Could not download this PDF."); }
   }
-  function openDraftShare() {
-    if (!customer.trim() || items.length === 0) return;
+  async function openDraftShare() {
+    if (!customer.trim() || items.length === 0 || saving) return;
+    const referenceNumber = await ensureDraftReference();
     setShareTarget({
-      quote: { id: crypto.randomUUID(), customer: customer.trim(), contact, items, charges, savedAt: new Date().toISOString() },
+      quote: {
+        id: crypto.randomUUID(),
+        referenceNumber,
+        customer: customer.trim(),
+        contact: contact.trim(),
+        projectTitle: projectTitle.trim(),
+        address: address.trim(),
+        quoteDate: quoteDate || todayDateInput(),
+        preparedBy: preparedBy.trim(),
+        vatKobo,
+        items,
+        charges,
+        savedAt: new Date().toISOString(),
+      },
       isSaved: false,
     });
   }
@@ -328,18 +406,26 @@ export default function Home() {
     try {
       await saveQuote(saved);
       setHistory((current) => [saved, ...current]);
-      setNotice("Quotation saved to History");
+      setDraftRefNumber("");
+      setNotice(`Quotation ${saved.referenceNumber || ""} saved to History`.trim());
     } catch (error) {
       setNotice(`Could not save this quotation: ${error instanceof Error ? error.message : "Please try again."}`);
       throw error;
     }
   }
   function copyQuote(saved: SavedQuote) {
-    setCustomer(saved.customer); setContact(saved.contact);
+    setProjectTitle(saved.projectTitle || "");
+    setCustomer(saved.customer);
+    setAddress(saved.address || "");
+    setQuoteDate(todayDateInput());
+    if (saved.preparedBy) setPreparedBy(saved.preparedBy);
+    setContact(saved.contact);
+    setVatAmount(saved.vatKobo > 0 ? String(saved.vatKobo / 100) : "");
+    setDraftRefNumber("");
     setItems(saved.items.map((item) => ({ ...item, id: crypto.randomUUID() })));
     setCharges(saved.charges.map((charge) => ({ ...charge, id: crypto.randomUUID() })));
     setTab("quote"); window.scrollTo({ top: 0, behavior: "smooth" });
-    setNotice("Copied into a new quotation");
+    setNotice("Copied into a new quotation (a fresh Ref No. will be assigned)");
   }
   async function updatePrice(id: string) {
     const priceKobo = parseNaira(priceDraft);
@@ -453,13 +539,18 @@ export default function Home() {
     map.set(key, [...(map.get(key) || []), product]);
     return map;
   }, new Map<string, Product[]>()).entries()]
-    .filter(([, variants]) => [variants[0].name, variants[0].size, variants[0].type].some((value) => value.toLowerCase().includes(productSearch.toLowerCase())))
-    .sort((a, b) => a[1][0].name.localeCompare(b[1][0].name, undefined, { numeric: true }));
+    .filter(([, variants]) => [variants[0].name, variants[0].size, formatSize(variants[0].size), variants[0].type].some((value) => value.toLowerCase().includes(productSearch.toLowerCase())))
+    .sort((a, b) => {
+      const byName = a[1][0].name.localeCompare(b[1][0].name, undefined, { numeric: true });
+      if (byName !== 0) return byName;
+      return compareSizes(a[1][0].size, b[1][0].size);
+    });
 
   const isQuoteActive = tab === "home" || tab === "quote";
   const isProductsActive = tab === "products" && productMode !== "upload";
   const isUploadActive = tab === "products" && productMode === "upload";
   const isHistoryActive = tab === "history";
+  const isStaffActive = tab === "staff";
 
   const activePill = "bg-[#e04826] text-white shadow-[0_6px_18px_rgba(224,72,38,0.28)]";
 
@@ -510,6 +601,11 @@ export default function Home() {
           <button type="button" onClick={() => goToTab("history")} className={`tap flex min-h-12 items-center gap-3 rounded-xl px-3.5 text-left text-sm font-bold ${isHistoryActive ? activePill : "text-[#2d3e50] hover:bg-white/70"}`}>
             <NavIcon kind="history" className="size-4.5" /> History
           </button>
+          {canManageStaff && (
+            <button type="button" onClick={() => goToTab("staff")} className={`tap flex min-h-12 items-center gap-3 rounded-xl px-3.5 text-left text-sm font-bold ${isStaffActive ? activePill : "text-[#2d3e50] hover:bg-white/70"}`}>
+              <NavIcon kind="staff" className="size-4.5" /> Staff Access
+            </button>
+          )}
         </nav>
 
         <p className="mb-2.5 mt-7 px-3.5 text-[11px] font-bold uppercase tracking-[.16em] text-[#6d7b89]">Product categories</p>
@@ -574,7 +670,7 @@ export default function Home() {
                 </span>
               </button>
               <span className="hidden text-xs font-bold uppercase tracking-[.14em] text-[#5c6a78] lg:inline">
-                {tab === "home" ? "Workspace" : tab === "quote" ? "Make Quote" : tab === "history" ? "Quotation History" : productMode === "upload" ? "Upload Excel" : productMode === "wizard" ? "Add New Product" : "Products"}
+                {tab === "home" ? "Workspace" : tab === "quote" ? "Make Quote" : tab === "history" ? "Quotation History" : tab === "staff" ? "Staff Access" : productMode === "upload" ? "Upload Excel" : productMode === "wizard" ? "Add New Product" : "Products"}
               </span>
             </div>
 
@@ -597,15 +693,15 @@ export default function Home() {
           <div className="mb-6 lg:mb-8">
             {tab !== "home" && (
               <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[.18em] text-[#e04826]">
-                {tab === "quote" ? "New quotation" : tab === "products" && productMode === "upload" ? "Bulk import" : tab}
+                {tab === "quote" ? "New quotation" : tab === "staff" ? "Access control" : tab === "products" && productMode === "upload" ? "Bulk import" : tab}
               </p>
             )}
             <h1 className="text-[28px] font-bold leading-[1.15] tracking-tight text-[#0f3b6e] sm:text-4xl">
-              {tab === "home" ? "What would you like to do?" : tab === "quote" ? "Make a quote" : tab === "history" ? "Quotation history" : productMode === "upload" ? "Upload price list" : "Product catalogue"}
+              {tab === "home" ? "What would you like to do?" : tab === "quote" ? "Make a quote" : tab === "history" ? "Quotation history" : tab === "staff" ? "Staff access" : productMode === "upload" ? "Upload price list" : "Product catalogue"}
             </h1>
             {tab !== "home" && (
               <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#5c6a78]">
-                {tab === "quote" ? "Choose each product in order. Your Crystal Water quotation sheet updates live." : tab === "history" ? "Find a saved quote, re-download its PDF, or copy it into a new quotation." : productMode === "upload" ? "Import an Excel or CSV price sheet straight into Supabase." : "Browse, add, or update shared product prices across all devices."}
+                {tab === "quote" ? "Choose each product in order. Your Crystal Water quotation sheet updates live." : tab === "history" ? "Find a saved quote, re-download its PDF, or copy it into a new quotation." : tab === "staff" ? "Create staff logins, reset staff passwords, or deactivate access. Only Owners and Developers can manage staff." : productMode === "upload" ? "Import an Excel or CSV price sheet straight into Supabase." : "Browse, add, or update shared product prices across all devices."}
               </p>
             )}
           </div>
@@ -642,6 +738,18 @@ export default function Home() {
                   <span className="self-end text-2xl text-[#0f3b6e] transition-transform duration-200 group-hover:translate-x-1">→</span>
                 </button>
               </BorderBeam>
+              {canManageStaff && (
+                <BorderBeam size="md" colorVariant="colorful" borderRadius={16} className="block h-full w-full sm:col-span-2 lg:col-span-3">
+                  <button type="button" onClick={() => goToTab("staff")} className="tap group arch-card flex h-full min-h-28 w-full items-center justify-between gap-4 rounded-2xl p-6 text-left text-[#0f3b6e] hover:-translate-y-0.5 hover:border-[#0f3b6e]">
+                    <div>
+                      <span className="text-[11px] font-bold uppercase tracking-[.16em] text-[#e04826]">Owner &amp; Developer only</span>
+                      <strong className="mt-1 block text-xl">Manage Staff Access</strong>
+                      <small className="mt-1 block text-sm text-[#5c6a78]">Create staff email &amp; password logins, reset passwords, or deactivate access</small>
+                    </div>
+                    <span className="text-2xl text-[#e04826] transition-transform duration-200 group-hover:translate-x-1">→</span>
+                  </button>
+                </BorderBeam>
+              )}
             </div>
           )}
 
@@ -661,7 +769,7 @@ export default function Home() {
                       <div className="mt-2.5 flex gap-2 overflow-x-auto pb-1">
                         {recent.map((p) => (
                           <button key={p.id} type="button" onClick={() => { const group = productGroup(p); setQuoteGroup(group); setCategory(p.category); setSection(p.section || ""); setType(p.type); setSize(p.size); setProductName(p.name); setCompany(group === "Pipes" || group === "Fittings" ? baseCompany(p.company) : p.company); setLength(p.company.startsWith("Top Choice Nigeria ") ? p.company.slice("Top Choice Nigeria ".length) : ""); }} className="tap min-h-9 shrink-0 rounded-full border border-[#dcd9d0] bg-[#faf9f6] px-3.5 text-xs font-semibold text-[#0f3b6e] hover:border-[#0f3b6e] hover:bg-[#f1f5fa]">
-                            {p.name} · {p.size}
+                            {p.name} · {formatSize(p.size)}
                           </button>
                         ))}
                       </div>
@@ -748,9 +856,9 @@ export default function Home() {
                       Size
                       <select className={field} value={size} disabled={category === "General" ? !productName || !activeFlatCompany : !selectedCompany} onChange={(e) => { const next = e.target.value; setSize(next); setProductName(section === "Pipes" ? (category === "PVC" ? "PVC Pipe" : "Pipe") : category === "General" ? productName : ""); }}>
                         <option value="">Select a size</option>
-                        {unique(companyProducts.map((p) => p.size)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map((value) => {
+                        {unique(companyProducts.map((p) => p.size)).sort(compareSizes).map((value) => {
                           const price = companyProducts.find((p) => p.size === value);
-                          return <option key={value} value={value}>{value}{price && (section === "Pipes" || category === "General") ? ` — ${money(price.priceKobo)}` : ""}</option>;
+                          return <option key={value} value={value}>{formatSize(value)}{price && (section === "Pipes" || category === "General") ? ` — ${money(price.priceKobo)}` : ""}</option>;
                         })}
                       </select>
                     </label>}
@@ -813,7 +921,7 @@ export default function Home() {
                           <div className="flex justify-between gap-3">
                             <div className="min-w-0">
                               <strong className="block text-sm text-[#16263a]">{item.product.name}</strong>
-                              <p className="mt-0.5 text-xs text-[#5c6a78]">{item.product.type} · {item.product.size} · {formatCompany(item.product.company)}</p>
+                              <p className="mt-0.5 text-xs text-[#5c6a78]">{item.product.type} · {formatSize(item.product.size)} · {formatCompany(item.product.company)}</p>
                             </div>
                             <strong className="shrink-0 text-sm tabular-nums text-[#0f3b6e]">{money(item.product.priceKobo * item.quantity)}</strong>
                           </div>
@@ -850,16 +958,52 @@ export default function Home() {
               <section aria-labelledby="customer-heading">
                 <BorderBeam size="md" colorVariant="colorful" borderRadius={16} className="block w-full">
                   <div className={card}>
-                  <h2 id="customer-heading" className="text-lg font-bold text-[#0f3b6e]">2 · Customer &amp; Charges</h2>
-                  <p className="mt-1 text-xs text-[#6d7b89]">Enter the customer name that should appear on the Crystal Water PDF.</p>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 id="customer-heading" className="text-lg font-bold text-[#0f3b6e]">2 · Cover Page, Charges &amp; VAT</h2>
+                      <p className="mt-1 text-xs text-[#6d7b89]">These details appear on Page 1 (Cover Page) of the Crystal Water letterhead PDF, followed by the full calculation pages.</p>
+                    </div>
+                    <span className="rounded-full border border-[#cddbec] bg-[#edf4fb] px-3 py-1 text-xs font-bold text-[#0f3b6e]">
+                      Ref: {displayRefNumber}
+                    </span>
+                  </div>
+
                   <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                    <label className={label}>Customer name<input className={field} value={customer} onChange={(e) => setCustomer(e.target.value)} placeholder="Name or business" /></label>
-                    <label className={label}>Phone or email <span className="font-normal normal-case tracking-normal text-[#8d99a5]">(optional)</span><input className={field} value={contact} onChange={(e) => setContact(e.target.value)} placeholder="Contact detail" /></label>
+                    <label className={`${label} sm:col-span-2`}>
+                      Project statement or title <span className="font-normal normal-case tracking-normal text-[#8d99a5]">(main cover heading)</span>
+                      <textarea
+                        rows={3}
+                        className="mt-2 w-full rounded-xl border border-[#dcd9d0] bg-[#fcfbf9] px-3.5 py-3 text-base text-[#16263a] outline-none transition focus:border-[#0f3b6e] focus:bg-white focus:ring-3 focus:ring-[#0f3b6e]/12"
+                        value={projectTitle}
+                        onChange={(e) => setProjectTitle(e.target.value)}
+                        placeholder="e.g. Supply and Installation of Plumbing Pipes & Fittings for New Office Complex"
+                      />
+                    </label>
+                    <label className={label}>
+                      For <span className="font-normal normal-case tracking-normal text-[#8d99a5]">(recipient name · H3)</span>
+                      <input className={field} value={customer} onChange={(e) => setCustomer(e.target.value)} placeholder="Recipient name or organization" />
+                    </label>
+                    <label className={label}>
+                      At <span className="font-normal normal-case tracking-normal text-[#8d99a5]">(address · H4)</span>
+                      <input className={field} value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Site or client address" />
+                    </label>
+                    <label className={label}>
+                      Date <span className="font-normal normal-case tracking-normal text-[#8d99a5]">({formatFullDate(quoteDate)})</span>
+                      <input type="date" className={field} value={quoteDate} onChange={(e) => setQuoteDate(e.target.value)} />
+                    </label>
+                    <label className={label}>
+                      Phone or email <span className="font-normal normal-case tracking-normal text-[#8d99a5]">(optional)</span>
+                      <input className={field} value={contact} onChange={(e) => setContact(e.target.value)} placeholder="Contact detail" />
+                    </label>
+                    <label className={`${label} sm:col-span-2`}>
+                      Prepared by <span className="font-normal normal-case tracking-normal text-[#8d99a5]">(bottom H3 name · signature added automatically)</span>
+                      <input className={field} value={preparedBy} onChange={(e) => setPreparedBy(e.target.value)} placeholder="e.g. Engr. A. Yusuf (Managing Director)" />
+                    </label>
                   </div>
 
                   <div className="mt-6 border-t border-[#eceae4] pt-5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="text-sm font-bold text-[#0f3b6e]">Additional charges</h3>
+                      <h3 className="text-sm font-bold text-[#0f3b6e]">Additional charges &amp; VAT</h3>
                       <div className="flex flex-wrap gap-1.5">
                         {["Carriage", "Installation Cost", "Contingencies", "Labour", "Service charge"].map((preset) => (
                           <button key={preset} type="button" onClick={() => setChargeLabel(preset)} className={`tap rounded-full border px-2.5 py-1 text-[11px] font-semibold ${chargeLabel === preset ? "border-[#e04826] bg-[#fff1ed] text-[#e04826]" : "border-[#dcd9d0] bg-[#faf9f6] text-[#5c6a78] hover:border-[#0f3b6e]"}`}>
@@ -886,6 +1030,33 @@ export default function Home() {
                         ))}
                       </div>
                     )}
+
+                    <div className="mt-5 rounded-xl border border-[#e7e5de] bg-[#faf9f6] p-3.5 sm:p-4">
+                      <div className="flex flex-wrap items-end gap-3">
+                        <label className={`${label} flex-1 min-w-44`}>
+                          VAT Amount (₦) <span className="font-normal normal-case tracking-normal text-[#8d99a5]">(enter manually, optional)</span>
+                          <input
+                            className={`${field} bg-white`}
+                            inputMode="decimal"
+                            value={vatAmount}
+                            onChange={(e) => setVatAmount(e.target.value)}
+                            placeholder="0.00"
+                          />
+                        </label>
+                        {vatAmount.trim() && (
+                          <button
+                            type="button"
+                            onClick={() => setVatAmount("")}
+                            className="tap h-12 rounded-xl border border-[#dcd9d0] bg-white px-4 text-xs font-bold text-[#c82829] hover:bg-[#fff1ed]"
+                          >
+                            Clear VAT
+                          </button>
+                        )}
+                      </div>
+                      {vatAmount.trim() && parseNaira(vatAmount.trim()) === null && (
+                        <p className="mt-2 text-xs font-semibold text-[#b93218]">Enter a valid amount (e.g. 25000 or 25000.50).</p>
+                      )}
+                    </div>
                   </div>
                 </div>
                 </BorderBeam>
@@ -900,11 +1071,20 @@ export default function Home() {
                 <div className="border-b border-[#eceae4] bg-[#fcfbf9] px-5 py-5 sm:px-6">
                   <div className="flex items-baseline justify-between gap-2">
                     <h2 id="sheet-title" className="text-base font-bold text-[#0f3b6e]">Live Quotation Sheet</h2>
-                    <span className="text-[11px] font-bold uppercase tracking-[.12em] text-[#e04826]">Crystal Water</span>
+                    <span className="rounded-full bg-[#fff1ed] px-2.5 py-0.5 text-[11px] font-bold tracking-[.06em] text-[#e04826]">
+                      {displayRefNumber}
+                    </span>
                   </div>
-                  <p className="mt-2 text-xs text-[#6d7b89]">Prepared for</p>
-                  <p className="mt-0.5 font-bold text-[#16263a]">{customer.trim() || "Customer name not added"}</p>
-                  {contact.trim() && <p className="mt-0.5 text-xs text-[#5c6a78]">{contact}</p>}
+                  {projectTitle.trim() && (
+                    <p className="mt-2.5 text-sm font-bold uppercase leading-snug text-[#0f3b6e]">{projectTitle.trim()}</p>
+                  )}
+                  <div className="mt-2.5 space-y-0.5">
+                    <p className="text-[11px] font-bold uppercase tracking-[.08em] text-[#6d7b89]">For</p>
+                    <p className="font-bold text-[#16263a]">{customer.trim() || "Recipient name not added"}</p>
+                    {address.trim() && <p className="text-xs font-semibold text-[#425466]">At: {address.trim()}</p>}
+                    {contact.trim() && <p className="text-xs text-[#5c6a78]">{contact}</p>}
+                    <p className="pt-1 text-xs font-medium text-[#6d7b89]">{formatFullDate(quoteDate)}</p>
+                  </div>
                 </div>
 
                 <div className="px-5 py-5 sm:px-6">
@@ -918,7 +1098,7 @@ export default function Home() {
                         <div key={item.id} className="flex justify-between gap-3 border-b border-[#eceae4] py-3 text-sm last:border-0">
                           <span className="min-w-0">
                             <strong className="block text-[#16263a]">{item.product.name}</strong>
-                            <small className="mt-0.5 block text-[#6d7b89]">{item.product.size} · {formatCompany(item.product.company)} · {item.quantity} × {money(item.product.priceKobo)}</small>
+                            <small className="mt-0.5 block text-[#6d7b89]">{formatSize(item.product.size)} · {formatCompany(item.product.company)} · {item.quantity} × {money(item.product.priceKobo)}</small>
                           </span>
                           <strong className="shrink-0 tabular-nums text-[#0f3b6e]">{money(item.product.priceKobo * item.quantity)}</strong>
                         </div>
@@ -940,18 +1120,32 @@ export default function Home() {
                       <span className="tabular-nums">{money(charge.amountKobo)}</span>
                     </div>
                   ))}
+                  {vatKobo > 0 && (
+                    <div className="mt-2.5 flex justify-between gap-3 text-sm font-semibold text-[#425466]">
+                      <span>VAT</span>
+                      <span className="tabular-nums">{money(vatKobo)}</span>
+                    </div>
+                  )}
                   <div className="mt-4 flex items-baseline justify-between gap-3 border-t-2 border-[#0f3b6e]/15 pt-4">
                     <strong className="text-sm uppercase tracking-[.08em] text-[#0f3b6e]">Grand total</strong>
                     <strong className="text-2xl tabular-nums tracking-tight text-[#0f3b6e]">{money(total)}</strong>
                   </div>
-                  <p className="mt-1.5 text-xs text-[#7b8894]">No discount or VAT applied.</p>
+                  <p className="mt-1.5 text-xs text-[#7b8894]">{vatKobo > 0 ? "VAT included above." : "No VAT applied."}</p>
+
+                  <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-[#eceae4] bg-[#faf9f6] px-3.5 py-2.5">
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-bold uppercase tracking-[.1em] text-[#6d7b89]">Prepared by</p>
+                      <p className="truncate text-xs font-bold text-[#0f3b6e]">{preparedBy.trim() || "Editable on cover page"}</p>
+                    </div>
+                    <Image src="/signature.png" alt="Automatic signature preview" width={84} height={40} unoptimized className="sig-preview h-9 w-auto shrink-0 object-contain opacity-90" />
+                  </div>
                 </div>
 
                 <div className="border-t border-[#eceae4] bg-[#fcfbf9] px-5 py-5 sm:px-6">
                   <button type="button" onClick={generatePdf} disabled={!customer.trim() || items.length === 0 || saving} className="tap min-h-13 w-full rounded-xl bg-[#0f3b6e] text-sm font-bold text-white shadow-sm hover:bg-[#0c2f59] disabled:bg-[#b5bec7]">
                     {saving ? "Generating PDF…" : "Generate & Download PDF"}
                   </button>
-                  <button type="button" onClick={openDraftShare} disabled={!customer.trim() || items.length === 0 || saving} className="tap mt-2.5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#0f3b6e] bg-white text-sm font-bold text-[#0f3b6e] hover:bg-[#f1f5fa] disabled:border-[#dcd9d0] disabled:text-[#a6afb8]">
+                  <button type="button" onClick={() => void openDraftShare()} disabled={!customer.trim() || items.length === 0 || saving} className="tap mt-2.5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#0f3b6e] bg-white text-sm font-bold text-[#0f3b6e] hover:bg-[#f1f5fa] disabled:border-[#dcd9d0] disabled:text-[#a6afb8]">
                     <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2">
                       <circle cx="18" cy="5" r="3" />
                       <circle cx="6" cy="12" r="3" />
@@ -974,23 +1168,42 @@ export default function Home() {
 
           {tab === "history" && (
             <section className="mx-auto max-w-3xl">
-              <label className={label}>Find a quotation<input className={field} value={historySearch} onChange={(e) => setHistorySearch(e.target.value)} placeholder="Search by customer name" /></label>
+              <label className={label}>Find a quotation<input className={field} value={historySearch} onChange={(e) => setHistorySearch(e.target.value)} placeholder="Search by customer, ref no., or project title" /></label>
               {history.length > 0 && (
                 <button type="button" onClick={() => { if (window.confirm("Clear all shared quotations?")) void clearSavedQuotes(history.map((quote) => quote.id)); }} className="tap mt-3 min-h-10 rounded-lg px-2 text-xs font-semibold text-[#c82829] hover:bg-[#fff1ed]">
                   Clear all history
                 </button>
               )}
               <div className="mt-4 space-y-3">
-                {history.filter((quote) => quote.customer.toLowerCase().includes(historySearch.toLowerCase())).map((quote) => (
+                {history.filter((quote) => {
+                  const q = historySearch.toLowerCase();
+                  return !q ||
+                    quote.customer.toLowerCase().includes(q) ||
+                    (quote.referenceNumber || "").toLowerCase().includes(q) ||
+                    (quote.projectTitle || "").toLowerCase().includes(q);
+                }).map((quote) => (
                   <BorderBeam key={quote.id} size="md" colorVariant="colorful" borderRadius={16} className="block w-full">
                     <article className={`${card} overflow-hidden`}>
                       <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <h2 className="font-bold text-[#0f3b6e]">{quote.customer}</h2>
-                          <p className="mt-1 text-xs text-[#6d7b89]">{new Date(quote.savedAt).toLocaleDateString("en-NG")} · {quote.items.length} items</p>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h2 className="font-bold text-[#0f3b6e]">{quote.customer}</h2>
+                            {quote.referenceNumber && (
+                              <span className="rounded-full bg-[#edf4fb] px-2.5 py-0.5 text-[11px] font-bold text-[#0f3b6e]">
+                                {quote.referenceNumber}
+                              </span>
+                            )}
+                          </div>
+                          {quote.projectTitle && (
+                            <p className="mt-1 truncate text-xs font-semibold text-[#425466]">{quote.projectTitle}</p>
+                          )}
+                          <p className="mt-1 text-xs text-[#6d7b89]">
+                            {formatFullDate(quote.quoteDate || quote.savedAt)} · {quote.items.length} {quote.items.length === 1 ? "item" : "items"}
+                            {quote.vatKobo > 0 ? " · VAT incl." : ""}
+                          </p>
                         </div>
-                        <strong className="text-base tabular-nums text-[#0f3b6e]">
-                          {money(quote.items.reduce((sum, item) => sum + item.product.priceKobo * item.quantity, 0) + quote.charges.reduce((sum, charge) => sum + charge.amountKobo, 0))}
+                        <strong className="shrink-0 text-base tabular-nums text-[#0f3b6e]">
+                          {money(quoteTotals(quote).grandTotal)}
                         </strong>
                       </div>
                       <div className="mt-4 flex flex-wrap gap-2">
@@ -1073,7 +1286,7 @@ export default function Home() {
                     <p className="mt-1">{uploadPreview.products.filter((product) => product.priceKobo > 0).length} priced · {uploadPreview.products.filter((product) => product.priceKobo === 0).length} without a price · {uploadPreview.skippedRows} skipped rows</p>
                     {uploadPreview.missingHeadings.length > 0 && <p className="mt-2 font-semibold text-[#b93218]">Missing headings: {uploadPreview.missingHeadings.join(", ")}. Check the inferred values below before saving.</p>}
                     <div className="mt-3 max-h-52 overflow-auto rounded-lg bg-white p-2">
-                      {uploadPreview.products.map((product, index) => <p key={`${index}-${product.name}`} className="border-b border-[#eceae4] px-2 py-2 last:border-0">{product.category} · {product.section || "General"} · {product.type} · {product.name} · {product.size} · {product.company} — {product.priceKobo > 0 ? money(product.priceKobo) : "Price needed"}</p>)}
+                      {uploadPreview.products.map((product, index) => <p key={`${index}-${product.name}`} className="border-b border-[#eceae4] px-2 py-2 last:border-0">{product.category} · {product.section || "General"} · {product.type} · {product.name} · {formatSize(product.size)} · {product.company} — {product.priceKobo > 0 ? money(product.priceKobo) : "Price needed"}</p>)}
                     </div>
                     <div className="mt-4 flex flex-wrap gap-2"><button type="button" disabled={saving} onClick={() => void confirmExcelUpload()} className="tap min-h-11 rounded-xl bg-[#0f3b6e] px-5 font-bold text-white">Confirm import</button><button type="button" onClick={() => setUploadPreview(null)} className="tap min-h-11 rounded-xl border border-[#0f3b6e] px-5 font-bold text-[#0f3b6e]">Cancel</button></div>
                   </div>}
@@ -1104,7 +1317,7 @@ export default function Home() {
                             <div className="flex items-start justify-between gap-3">
                               <div className="min-w-0">
                                 <strong className="block text-sm text-[#0f3b6e]">{first.name}</strong>
-                                <p className="mt-0.5 text-xs text-[#6d7b89]">{first.section ? `${first.section} · ` : ""}{first.type} · {first.size}</p>
+                                <p className="mt-0.5 text-xs text-[#6d7b89]">{first.section ? `${first.section} · ` : ""}{first.type} · {formatSize(first.size)}</p>
                                 {variants.some((product) => product.status === "Provisional") && <p className="mt-2 inline-block rounded-full bg-[#fff5e6] px-2.5 py-0.5 text-[11px] font-bold text-[#a85e10]">Provisional price — tap Edit to change</p>}
                               </div>
                               <button type="button" onClick={() => void removeProduct(key, variants)} className="tap min-h-9 shrink-0 rounded-lg px-2.5 text-xs font-bold text-[#c82829] hover:bg-[#fff1ed]">Remove</button>
@@ -1143,6 +1356,10 @@ export default function Home() {
               )}
             </section>
           )}
+
+          {tab === "staff" && canManageStaff && (
+            <StaffAccessPanel currentEmail={authEmail} onFeedback={setNotice} />
+          )}
         </div>
 
         {notice && (
@@ -1177,7 +1394,7 @@ export default function Home() {
                 {customer.trim() && items.length > 0 && (
                   <button
                     type="button"
-                    onClick={openDraftShare}
+                    onClick={() => void openDraftShare()}
                     aria-label="Share quotation"
                     className="tap grid size-9 place-items-center rounded-xl bg-[#e04826] text-white shadow-xs"
                   >
@@ -1197,11 +1414,12 @@ export default function Home() {
             </div>
           </div>
         )}
-        <nav aria-label="Main navigation" className="grid grid-cols-3 border-t border-[#e3e1da] bg-white/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
+        <nav aria-label="Main navigation" className={`grid border-t border-[#e3e1da] bg-white/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-md ${canManageStaff ? "grid-cols-4" : "grid-cols-3"}`}>
           {([
             ["quote", "Quote", isQuoteActive, "quote"],
             ["products", "Products", tab === "products", "products"],
             ["history", "History", isHistoryActive, "history"],
+            ...(canManageStaff ? ([["staff", "Staff", isStaffActive, "staff"]] as const) : []),
           ] as const).map(([value, name, active, icon]) => (
             <button
               key={value}

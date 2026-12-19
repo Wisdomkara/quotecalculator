@@ -7,15 +7,48 @@ import generalPrices from "@/data/general-prices.json";
 export type ApprovedRole = "owner" | "staff" | "software-developer";
 export type AuthSession = { token: string; email: string; role: ApprovedRole };
 export type EmailCheckResult = { approved: boolean; hasPassword: boolean; role: ApprovedRole | null };
+export type ApprovedUserRecord = {
+  email: string;
+  role: ApprovedRole;
+  active: boolean;
+  hasPassword: boolean;
+  createdAt: string;
+};
 export type Item = { id: string; product: Product; quantity: number };
 export type Charge = { id: string; label: string; amountKobo: number };
-export type SavedQuote = { id: string; customer: string; contact: string; items: Item[]; charges: Charge[]; savedAt: string };
+export type SavedQuote = {
+  id: string;
+  referenceNumber: string;
+  customer: string;
+  contact: string;
+  projectTitle: string;
+  address: string;
+  quoteDate: string;
+  preparedBy: string;
+  vatKobo: number;
+  items: Item[];
+  charges: Charge[];
+  savedAt: string;
+};
 
 type ProductRow = {
   id: string; category: string; section: string; type: string; size: string; name: string;
   company: string; price_kobo: number; status: string; note: string;
 };
-type QuoteRow = { id: string; customer: string; contact: string; items: Item[]; charges: Charge[]; saved_at: string };
+type QuoteRow = {
+  id: string;
+  reference_number?: string | null;
+  customer: string;
+  contact: string;
+  project_title?: string | null;
+  address?: string | null;
+  quote_date?: string | null;
+  prepared_by?: string | null;
+  vat_kobo?: number | null;
+  items: Item[];
+  charges: Charge[];
+  saved_at: string;
+};
 
 const client = (tokenOverride?: string) => {
   const instance = getSupabaseClient(tokenOverride);
@@ -91,13 +124,120 @@ export async function signOutSession() {
   }
 }
 
+export function formatFallbackReference(existingQuotes: SavedQuote[], year = new Date().getFullYear()): string {
+  const prefix = `CW/${year}/`;
+  let maxSeq = 0;
+  for (const quote of existingQuotes) {
+    if (quote.referenceNumber && quote.referenceNumber.startsWith(prefix)) {
+      const seq = Number.parseInt(quote.referenceNumber.slice(prefix.length), 10);
+      if (Number.isFinite(seq) && seq > maxSeq) maxSeq = seq;
+    }
+  }
+  const next = maxSeq + 1;
+  return `${prefix}${String(next).padStart(3, "0")}`;
+}
+
+export async function generateQuoteReference(existingQuotes: SavedQuote[], quoteDate?: string): Promise<string> {
+  const parsedYear = quoteDate ? Number.parseInt(quoteDate.slice(0, 4), 10) : NaN;
+  const year = Number.isFinite(parsedYear) && parsedYear >= 2000 && parsedYear <= 2100
+    ? parsedYear
+    : new Date().getFullYear();
+  try {
+    const { data, error } = await client().rpc("next_quote_reference", { p_year: year });
+    if (!error && typeof data === "string" && data.trim()) {
+      return data.trim();
+    }
+  } catch {
+    // Fall back to deterministic sequence if the new SQL migration hasn't been applied yet.
+  }
+  return formatFallbackReference(existingQuotes, year);
+}
+
+export async function listApprovedUsers(): Promise<ApprovedUserRecord[]> {
+  const { data, error } = await client().rpc("list_approved_users");
+  errorMessage(error);
+  const rows = Array.isArray(data) ? data : [];
+  return rows.map((row: { email: string; role: ApprovedRole; active: boolean; has_password: boolean; created_at: string }) => ({
+    email: row.email,
+    role: row.role,
+    active: Boolean(row.active),
+    hasPassword: Boolean(row.has_password),
+    createdAt: row.created_at,
+  }));
+}
+
+export async function createStaffUser(email: string, password: string): Promise<ApprovedUserRecord> {
+  const clean = email.trim().toLowerCase();
+  const { data, error } = await client().rpc("create_staff_user", {
+    p_email: clean,
+    p_password: password,
+  });
+  errorMessage(error);
+  const row = data as { email: string; role: ApprovedRole; active: boolean; has_password: boolean } | null;
+  if (!row?.email) throw new Error("Could not create staff account.");
+  return {
+    email: row.email,
+    role: row.role,
+    active: Boolean(row.active),
+    hasPassword: Boolean(row.has_password),
+    createdAt: new Date().toISOString(),
+  };
+}
+
+export async function resetStaffPassword(email: string, password: string): Promise<void> {
+  const clean = email.trim().toLowerCase();
+  const { error } = await client().rpc("reset_staff_password", {
+    p_email: clean,
+    p_password: password,
+  });
+  errorMessage(error);
+}
+
+export async function setStaffActive(email: string, active: boolean): Promise<void> {
+  const clean = email.trim().toLowerCase();
+  const { error } = await client().rpc("set_staff_active", {
+    p_email: clean,
+    p_active: active,
+  });
+  errorMessage(error);
+}
+
+const mapQuoteRow = (row: QuoteRow): SavedQuote => ({
+  id: row.id,
+  referenceNumber: row.reference_number || "",
+  customer: row.customer,
+  contact: row.contact || "",
+  projectTitle: row.project_title || "",
+  address: row.address || "",
+  quoteDate: row.quote_date || row.saved_at.slice(0, 10),
+  preparedBy: row.prepared_by || "",
+  vatKobo: Number(row.vat_kobo || 0),
+  items: row.items,
+  charges: row.charges,
+  savedAt: row.saved_at,
+});
+
 export async function loadSharedData() {
-  const [productResult, quoteResult] = await Promise.all([
+  const [productResult, fullQuoteResult] = await Promise.all([
     client().from("products").select("id,category,section,type,size,name,company,price_kobo,status,note").is("removed_at", null).order("name").limit(5000),
-    client().from("quotes").select("id,customer,contact,items,charges,saved_at").order("saved_at", { ascending: false }).limit(1000),
+    client().from("quotes").select("id,reference_number,customer,contact,project_title,address,quote_date,prepared_by,vat_kobo,items,charges,saved_at").order("saved_at", { ascending: false }).limit(1000),
   ]);
   errorMessage(productResult.error);
-  errorMessage(quoteResult.error);
+
+  let quoteRows: QuoteRow[] = [];
+  if (fullQuoteResult.error && /column|schema cache/i.test(fullQuoteResult.error.message)) {
+    const legacyQuoteResult = await client()
+      .from("quotes")
+      .select("id,customer,contact,items,charges,saved_at")
+      .order("saved_at", { ascending: false })
+      .limit(1000);
+    errorMessage(legacyQuoteResult.error);
+    quoteRows = (legacyQuoteResult.data as QuoteRow[]) || [];
+  } else {
+    errorMessage(fullQuoteResult.error);
+    quoteRows = (fullQuoteResult.data as QuoteRow[]) || [];
+  }
+
   let products = (productResult.data as ProductRow[]).map(fromProductRow);
   if (await applyStartingPrices(products)) {
     const refreshed = await client().from("products")
@@ -108,10 +248,7 @@ export async function loadSharedData() {
   }
   return {
     products,
-    quotes: (quoteResult.data as QuoteRow[]).map((row) => ({
-      id: row.id, customer: row.customer, contact: row.contact, items: row.items,
-      charges: row.charges, savedAt: row.saved_at,
-    })),
+    quotes: quoteRows.map(mapQuoteRow),
   };
 }
 
@@ -280,13 +417,32 @@ export async function importProducts(catalog: Product[], imported: ImportedProdu
 export async function saveQuote(quote: SavedQuote) {
   const { error } = await client().from("quotes").insert({
     id: quote.id,
+    reference_number: quote.referenceNumber,
     customer: quote.customer,
     contact: quote.contact,
+    project_title: quote.projectTitle,
+    address: quote.address,
+    quote_date: quote.quoteDate,
+    prepared_by: quote.preparedBy,
+    vat_kobo: quote.vatKobo,
     items: quote.items,
     charges: quote.charges,
     saved_at: quote.savedAt,
     created_by_email: getStoredApprovedEmail(),
   });
+  if (error && /column|schema cache/i.test(error.message)) {
+    const fallback = await client().from("quotes").insert({
+      id: quote.id,
+      customer: quote.customer,
+      contact: quote.contact,
+      items: quote.items,
+      charges: quote.charges,
+      saved_at: quote.savedAt,
+      created_by_email: getStoredApprovedEmail(),
+    });
+    errorMessage(fallback.error);
+    return;
+  }
   errorMessage(error);
 }
 

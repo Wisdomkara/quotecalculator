@@ -1,9 +1,10 @@
-const CACHE = "quotation-maker-v4";
+const CACHE = "quotation-maker-v5";
 const SHELL = [
   "/",
   "/manifest.webmanifest",
   "/icon.svg",
   "/letterhead-template.pdf",
+  "/signature.png",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
   "/icons/apple-touch-icon.png",
@@ -67,6 +68,7 @@ self.addEventListener("fetch", (event) => {
   if (
     request.url.includes("/_next/static/") ||
     request.url.endsWith("/letterhead-template.pdf") ||
+    request.url.endsWith("/signature.png") ||
     request.url.endsWith("/manifest.webmanifest") ||
     request.url.endsWith("/icon.svg") ||
     request.url.includes("/icons/")

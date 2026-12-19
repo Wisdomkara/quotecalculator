@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { allCategories, formatCompany, identity, normalizeCompanyName, priceVariants, productGroup, Product } from "@/lib/product";
+import { allCategories, canonicalSizeKey, compareSizes, formatCompany, formatSize, identity, normalizeCompanyName, priceVariants, productGroup, Product } from "@/lib/product";
 import { BorderBeam } from "@/components/ui/border-beam";
 
 type StepKey = "section" | "type" | "name" | "sizes" | "companies" | "summary";
@@ -147,16 +147,27 @@ export default function ProductWizard({
       .map((p) => p.name),
   );
 
-  const sizeOptions = unique(
-    catalog
+  const sizeOptions = (() => {
+    const rawSizes = catalog
       .filter((p) =>
         isPipeOrFitting
           ? p.category === answers.group && p.section === answers.section && p.type === answers.type
           : productGroup(p).toLowerCase() === answers.section.toLowerCase() &&
             (!answers.name || p.name === answers.name),
       )
-      .map((p) => p.size),
-  );
+      .map((p) => formatSize(p.size))
+      .filter(Boolean);
+    const seen = new Set<string>();
+    const deduped: string[] = [];
+    for (const s of rawSizes) {
+      const key = canonicalSizeKey(s);
+      if (!seen.has(key)) {
+        seen.add(key);
+        deduped.push(s);
+      }
+    }
+    return deduped.sort(compareSizes);
+  })();
 
   const suggestedCompanies = unique([
     ...(isCustomCategory ? ["Standard"] : priceVariants(answers.group).map(formatCompany)),
@@ -260,8 +271,9 @@ export default function ProductWizard({
 
   function toggleSuggestedSize(option: string) {
     setAnswers((prev) => {
+      const optionKey = canonicalSizeKey(option);
       const existingIndex = prev.sizes.findIndex(
-        (entry) => entry.size.trim().toLowerCase() === option.toLowerCase(),
+        (entry) => canonicalSizeKey(entry.size) === optionKey,
       );
       if (existingIndex !== -1) {
         if (prev.sizes.length === 1) {
@@ -285,9 +297,9 @@ export default function ProductWizard({
     const cleaned: SizeEntry[] = [];
     const seen = new Set<string>();
     for (const entry of answers.sizes) {
-      const cleanSize = entry.size.trim();
+      const cleanSize = formatSize(entry.size);
       if (!cleanSize) continue;
-      const key = cleanSize.toLowerCase();
+      const key = canonicalSizeKey(cleanSize);
       if (seen.has(key)) {
         setError(`Size "${cleanSize}" is listed more than once. Remove the duplicate size.`);
         return;
@@ -313,6 +325,8 @@ export default function ProductWizard({
       setError("Enter or select at least one size.");
       return;
     }
+
+    cleaned.sort((a, b) => compareSizes(a.size, b.size));
 
     setAnswers((prev) => ({ ...prev, sizes: cleaned }));
     setError("");
@@ -564,7 +578,7 @@ export default function ProductWizard({
                   <div className="mb-4 flex max-h-40 flex-wrap gap-2 overflow-y-auto">
                     {sizeOptions.map((option) => {
                       const active = answers.sizes.some(
-                        (entry) => entry.size.trim().toLowerCase() === option.toLowerCase(),
+                        (entry) => canonicalSizeKey(entry.size) === canonicalSizeKey(option),
                       );
                       return (
                         <button
@@ -597,7 +611,7 @@ export default function ProductWizard({
                           onKeyDown={(event) => {
                             if (event.key === "Enter") proceedFromSizes();
                           }}
-                          placeholder="e.g. 1/2, 2, 4, Standard"
+                          placeholder="e.g. 1/2 inch, 3/4 inch, 2 inches, Standard"
                           className={inputClass}
                         />
                       </label>

@@ -1,5 +1,5 @@
 import * as XLSX from "xlsx";
-import { Product } from "@/lib/product";
+import { canonicalSizeKey, Product } from "@/lib/product";
 
 export const EXCEL_TEMPLATE_HEADERS = [
   "Category",
@@ -118,7 +118,7 @@ function normalizeSection(raw: string, category: "PPR" | "PVC" | "General", name
 }
 
 export const variantIdentity = (p: Pick<Product, "category" | "section" | "type" | "size" | "name" | "company">) =>
-  [p.category, p.section || "", p.type, p.size, p.name, p.company]
+  [p.category, p.section || "", p.type, canonicalSizeKey(p.size), p.name, p.company]
     .map((value) => value.trim().toLocaleLowerCase())
     .join("|");
 

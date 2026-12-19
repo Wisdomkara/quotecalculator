@@ -300,22 +300,29 @@ button:disabled {
 }
 
 [data-theme="dark"] input,
-[data-theme="dark"] select {
+[data-theme="dark"] select,
+[data-theme="dark"] textarea {
   background-color: #0e1828;
   color: #e6eef8;
   border-color: #263a57;
 }
 
 [data-theme="dark"] input:focus,
-[data-theme="dark"] select:focus {
+[data-theme="dark"] select:focus,
+[data-theme="dark"] textarea:focus {
   background-color: #111f34;
   border-color: #60a5fa;
 }
 
 [data-theme="dark"] input:disabled,
-[data-theme="dark"] select:disabled {
+[data-theme="dark"] select:disabled,
+[data-theme="dark"] textarea:disabled {
   background-color: #0b1320;
   color: #5b708b;
+}
+
+[data-theme="dark"] .sig-preview {
+  filter: invert(1) brightness(1.5);
 }
 
 [data-theme="dark"] .hover\:bg-white:hover,

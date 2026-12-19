@@ -160,7 +160,9 @@ export default function ShareQuoteModal({
             <div className="p-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-[11px] font-bold uppercase tracking-[.16em] text-[#e04826]">Share quotation</p>
+                  <p className="text-[11px] font-bold uppercase tracking-[.16em] text-[#e04826]">
+                    Share quotation{quote.referenceNumber ? ` · ${quote.referenceNumber}` : ""}
+                  </p>
                   <h2 id="share-quote-title" className="mt-1 truncate text-xl font-bold text-[#0f3b6e]">
                     {quote.customer}
                   </h2>
