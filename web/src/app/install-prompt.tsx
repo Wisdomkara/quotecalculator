@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { usePathname } from "next/navigation";
 import { BorderBeam } from "@/components/ui/border-beam";
 
 interface BeforeInstallPromptEvent extends Event {
@@ -64,8 +63,6 @@ const InstallContext = React.createContext<InstallContextValue>({
 });
 
 export function InstallProvider({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
-  const isQuoteApp = pathname?.startsWith("/QuotationManagementSystem") ?? false;
   const [deferredPrompt, setDeferredPrompt] = React.useState<BeforeInstallPromptEvent | null>(null);
   const [isIos, setIsIos] = React.useState(false);
   const [installed, setInstalled] = React.useState(false);
@@ -213,7 +210,7 @@ export function InstallProvider({ children }: { children: React.ReactNode }) {
     [installed, isIos, deferredPrompt, promptInstall, persistInstalled, openPopup],
   );
 
-  const showModal = isQuoteApp && popupOpen && !installed && (Boolean(deferredPrompt) || isIos);
+  const showModal = popupOpen && !installed && (Boolean(deferredPrompt) || isIos);
 
   return (
     <InstallContext.Provider value={contextValue}>

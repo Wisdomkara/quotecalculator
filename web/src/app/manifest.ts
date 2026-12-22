@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Crystal Water Quotation Maker",
     short_name: "Crystal Quotes",
     description: "Build Nigerian naira product quotations, manage shared prices, and export Crystal Water PDFs.",
-    start_url: "/QuotationManagementSystem",
+    start_url: "/",
     scope: "/",
     display: "standalone",
     orientation: "portrait-primary",

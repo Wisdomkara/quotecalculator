@@ -1,7 +1,6 @@
-const CACHE = "quotation-maker-v6";
+const CACHE = "quotation-maker-v5";
 const SHELL = [
   "/",
-  "/QuotationManagementSystem",
   "/manifest.webmanifest",
   "/icon.svg",
   "/letterhead-template.pdf",
@@ -61,7 +60,7 @@ self.addEventListener("fetch", (event) => {
           }
           return response;
         })
-        .catch(() => caches.match(request).then((cached) => cached || caches.match("/QuotationManagementSystem") || caches.match("/"))),
+        .catch(() => caches.match(request).then((cached) => cached || caches.match("/"))),
     );
     return;
   }

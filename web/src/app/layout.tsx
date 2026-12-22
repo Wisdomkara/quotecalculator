@@ -6,8 +6,8 @@ import { InstallProvider } from "./install-prompt";
 
 export const metadata: Metadata = {
   applicationName: "Crystal Water Quotation Maker",
-  title: "Crystal Water Engineering Services Ltd",
-  description: "Crystal Water Engineering Services Ltd — Water Engineering, Building Construction, Agro-Allied, Marine Works, and Building Materials.",
+  title: "Crystal Water · Quotation Maker",
+  description: "Build Nigerian naira product quotations, manage shared prices, and export Crystal Water PDFs.",
   appleWebApp: {
     capable: true,
     title: "Crystal Quotes",
